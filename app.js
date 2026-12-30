@@ -1,23 +1,38 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const L = window.BeeLogic;
-const GRADES = [["grade6","6th","Grade"],["grade7","7th","Grade"],["grade8a","8th","Grade A"],["grade8b","8th","Grade B"]];
-const V = "?v=20261229f";
-const AUDIO_FILE = { grade6:"audio-grade6.js"+V, grade7:"audio-grade7.js"+V, grade8a:"audio-grade8a.js"+V, grade8b:"audio-grade8b.js"+V };
-// store can throw (blocked cookies / some webviews) — that used to
-// kill every button. Fall back to in-memory storage so the app still runs.
-const store = (() => { try { const t="__bee_test__"; localStorage.setItem(t,"1"); localStorage.removeItem(t); return localStorage; }
-  catch(e){ const m={}; return { getItem:k=>k in m?m[k]:null, setItem:(k,v)=>{m[k]=String(v)}, removeItem:k=>{delete m[k]} }; } })();
-const label = g => { const x = GRADES.find(v => v[0] === g); return x ? x[1] + " " + x[2] : g; };
-const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const shuffle = a => { a=[...a]; for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const SETS = L.buildSets(WORDS);
+/* Grade lists: 6th 50 (Two Bee), 7th 50 + 8th 100 (Three Bee = 150). */
+const GRADE_OPTS = [
+  ["grade6", "6th", "Grade · 50 words"],
+  ["grade7", "7th", "Grade · 50 words"],
+  ["grade8", "8th", "Grade · 100 words"]
+];
+const BEE_OPTS = [
+  ["two", "🐝 Two Bee", "6th grade · 50 words"],
+  ["three", "🏆 Three Bee", "7th + 8th · 150 words"]
+];
+const LABELS = { grade6: "6th Grade", grade7: "7th Grade", grade8: "8th Grade",
+  grade8a: "8th Grade", grade8b: "8th Grade", two: "Two Bee", three: "Three Bee" };
+const V = "?v=20261230a";
+const AUDIO_FILE = { grade6: "audio-grade6.js" + V, grade7: "audio-grade7.js" + V,
+  grade8a: "audio-grade8a.js" + V, grade8b: "audio-grade8b.js" + V };
+// store can throw (blocked cookies / some webviews) — fall back to memory.
+const store = (() => { try { const t = "__bee_test__"; localStorage.setItem(t, "1"); localStorage.removeItem(t); return localStorage; }
+  catch (e) { const m = {}; return { getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
+const label = g => LABELS[g] || g;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-let grade = "grade6", me = null;               // {account,key}
+let me = null;                       // {account,key}
+let practiceModeKind = "bee";        // "bee" | "grade"
+let pick = "two";                    // two|three|grade6|grade7|grade8
+let run = null;                      // {kind,key,label,showClue}
 let queue = [], idx = 0, results = [], wordStart = 0, locked = false, practiceMode = false;
 let advanceTimer = null;
 let audio = new Audio();
 const loadedAudio = new Set();
-function loadAudioFor(g) {
+function loadAudioFile(g) {
   if (loadedAudio.has(g)) return Promise.resolve();
   return new Promise(resolve => {
     const s = document.createElement("script");
@@ -27,6 +42,35 @@ function loadAudioFor(g) {
     document.head.appendChild(s);
   });
 }
+/* Lazy-load only the recordings a set needs (bee mode maps each word
+   back to its grade recording). */
+const loadAudioFor = key => Promise.all((SETS.audioFor[key] || [key]).map(loadAudioFile));
+function speakFallback(word) {
+  try { const u = new SpeechSynthesisUtterance(word); u.lang = "en-US"; u.rate = .85;
+    speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
+}
+function playWord(w, onended) {
+  audio.pause();
+  audio.onended = onended || null;
+  audio.src = (window.AUDIO_DATA && window.AUDIO_DATA[w.audio]) || w.audio;
+  audio.currentTime = 0;
+  audio.play().catch(() => { if (onended) onended(); speakFallback(w.word); });
+}
+
+function show(id) {
+  ["landing", "auth", "home", "dict", "wordlist", "quiz", "done"]
+    .forEach(s => $(s).classList.toggle("hide", s !== id));
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function refreshMe() { const cur = L.currentAccount(store); if (cur) me = cur; }
+
+/* ---------- Landing: Practice or Word List ---------- */
+$("goPractice").onclick = () => {
+  refreshMe();
+  if (me) showHome();
+  else { show("auth"); $("username").focus(); }
+};
+$("goWordList").onclick = () => openWordList("landing");
 
 /* ---------- Auth ---------- */
 let authMode = "create";
@@ -41,6 +85,7 @@ function setAuthMode(m) {
 }
 $("tabCreate").onclick = () => setAuthMode("create");
 $("tabLogin").onclick = () => setAuthMode("login");
+$("authBack").onclick = () => show("landing");
 function doAuth() {
   const res = authMode === "create"
     ? L.createAccount(store, $("username").value, $("password").value)
@@ -55,41 +100,48 @@ function doAuth() {
 $("authBtn").onclick = doAuth;
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") doAuth(); });
 $("username").addEventListener("keydown", e => { if (e.key === "Enter") $("password").focus(); });
-$("logout").onclick = () => { L.logout(store); me = null; show("auth"); $("username").focus(); };
+$("logout").onclick = () => { L.logout(store); me = null; show("landing"); };
 
-function show(id) {
-  ["auth","home","dict","wordlist","quiz","done"].forEach(s => $(s).classList.toggle("hide", s !== id));
-  window.scrollTo({ top: 0, behavior: "smooth" });
+/* ---------- Practice hub: by Bee / by Grade ---------- */
+function renderPickTiles() {
+  const opts = practiceModeKind === "bee" ? BEE_OPTS : GRADE_OPTS;
+  if (!opts.some(o => o[0] === pick)) pick = opts[0][0];
+  $("modeBee").classList.toggle("sel", practiceModeKind === "bee");
+  $("modeGrade").classList.toggle("sel", practiceModeKind === "grade");
+  $("pickLabel").textContent = practiceModeKind === "bee" ? "Choose your bee" : "Choose your grade";
+  const box = $("pickTiles");
+  box.className = "tiles" + (opts.length === 3 ? " three" : "");
+  box.innerHTML = "";
+  opts.forEach(([k, big, small]) => {
+    const b = document.createElement("button");
+    b.className = "tile" + (k === pick ? " sel" : "");
+    b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
+    b.onclick = () => { pick = k; renderPickTiles(); loadAudioFor(k); };
+    box.appendChild(b);
+  });
 }
-function refreshMe() { const cur = L.currentAccount(store); if (cur) me = cur; }
+$("modeBee").onclick = () => { practiceModeKind = "bee"; renderPickTiles(); };
+$("modeGrade").onclick = () => { practiceModeKind = "grade"; renderPickTiles(); };
 
-/* ---------- Home / leaderboard / dictionary ---------- */
-GRADES.forEach(([k, big, small]) => {
-  const b = document.createElement("button");
-  b.className = "grade" + (k === grade ? " sel" : "");
-  b.innerHTML = `<span class="big">${big}</span><span class="small">${small} · 50 words</span>`;
-  b.onclick = () => { grade = k; document.querySelectorAll("#grades .grade").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); loadAudioFor(k); };
-  $("grades").appendChild(b);
-});
 function boardHTML() {
   const rows = L.leaderboard(store);
   if (!rows.length) return "";
   if (rows.length < 2) return '<p class="note">🏆 Leaderboard unlocks when at least 2 accounts have played on this browser.</p>';
-  const medals = ["🥇","🥈","🥉"];
+  const medals = ["🥇", "🥈", "🥉"];
   const order = [rows[1], rows[0], rows[2]].filter(Boolean);
   const pod = '<div class="podium">' + order.map(r => {
     const rank = rows.indexOf(r);
     const cls = rank === 0 ? "first" : rank === 2 ? "third" : "";
-    return `<div class="pod ${cls}"><div class="medal">${medals[rank]||""}</div><div class="pname">${esc(r.name)}</div><div class="pscore">⭐ ${r.totalScore}</div><div class="small">${r.accuracy}% accuracy</div></div>`;
+    return `<div class="pod ${cls}"><div class="medal">${medals[rank] || ""}</div><div class="pname">${esc(r.name)}</div><div class="pscore">⭐ ${r.totalScore}</div><div class="small">${r.accuracy}% accuracy</div></div>`;
   }).join("") + "</div>";
   return `<div class="boardtitle">🏆 Leaderboard</div>${pod}
   <table><thead><tr><th>#</th><th>Player</th><th>⭐ Score</th><th>Accuracy</th><th>Best run</th><th>Runs</th></tr></thead><tbody>
-  ${rows.map((r,i)=>`<tr${me&&r.name.toLowerCase()===me.key?' class="me"':""}><td>${medals[i]||i+1}</td><td>${esc(r.name)}</td><td>${r.totalScore}</td><td>${r.accuracy}%</td><td>${r.best}/50</td><td>${r.runs}</td></tr>`).join("")}</tbody></table>
+  ${rows.map((r, i) => `<tr${me && r.name.toLowerCase() === me.key ? ' class="me"' : ""}><td>${medals[i] || i + 1}</td><td>${esc(r.name)}</td><td>${r.totalScore}</td><td>${r.accuracy}%</td><td>${r.best}</td><td>${r.runs}</td></tr>`).join("")}</tbody></table>
   <p class="note">Score = total words spelled correctly across all runs. Every correct word adds ⭐1.</p>`;
 }
 function missedList() {
   refreshMe();
-  return Object.values(me.account.missed || {}).sort((a,b) => b.count - a.count || a.word.localeCompare(b.word));
+  return Object.values(me.account.missed || {}).sort((a, b) => b.count - a.count || a.word.localeCompare(b.word));
 }
 function showHome() {
   refreshMe();
@@ -98,109 +150,209 @@ function showHome() {
   const n = missedList().length;
   $("dictCount").textContent = n ? `(${n})` : "";
   $("boardHome").innerHTML = boardHTML();
+  renderPickTiles();
   show("home");
-  loadAudioFor(grade); // warm only the selected grade, not all 200 recordings
+  loadAudioFor(pick); // warm only the selected set's recordings
 }
 $("openDict").onclick = () => {
   const list = missedList();
   $("dictList").innerHTML = list.length ? list.map(m =>
     `<div class="dictword"><span class="w">${esc(m.word)}</span><span class="pos">${esc(m.pos)}</span><span class="countpill">missed ×${m.count}</span>
      <div style="margin-top:8px">${esc(m.def)}</div>
-     <div class="small" style="margin-top:5px">${label(m.grade)}${m.lastGuess ? ` · last time you typed: ${esc(m.lastGuess)}` : ""}</div></div>`).join("")
+     <div class="small" style="margin-top:5px">${label(m.grade)}${m.lastGuess ? ` · last time you answered: ${esc(m.lastGuess)}` : ""}</div></div>`).join("")
     : '<p class="center" style="font-size:20px;padding:22px 0">🎉 Empty! You haven’t missed any words yet.</p>';
   $("practiceMissed").disabled = !list.length;
   show("dict");
 };
 $("dictBack").onclick = showHome;
 
-/* ---------- Word list (no account needed) ---------- */
-let listGrade = "grade6", listReturn = "auth", playingBtn = null;
-GRADES.forEach(([k, big, small]) => {
-  const b = document.createElement("button");
-  b.className = "grade" + (k === listGrade ? " sel" : "");
-  b.innerHTML = `<span class="big">${big}</span><span class="small">${small} · 50 words</span>`;
-  b.onclick = () => { listGrade = k;
-    document.querySelectorAll("#listGrades .grade").forEach(x => x.classList.remove("sel"));
-    b.classList.add("sel"); renderWordList(); };
-  $("listGrades").appendChild(b);
-});
+/* ---------- Word List: Bees or Grades, no account ---------- */
+let listKind = "bee", listPick = "two", listReturn = "landing", playingBtn = null;
+function listWords() {
+  return listKind === "bee" ? SETS.bees[listPick] : SETS.grades[listPick];
+}
+function renderListTiles() {
+  const opts = listKind === "bee" ? BEE_OPTS : GRADE_OPTS;
+  if (!opts.some(o => o[0] === listPick)) listPick = opts[0][0];
+  $("listModeBee").classList.toggle("sel", listKind === "bee");
+  $("listModeGrade").classList.toggle("sel", listKind === "grade");
+  $("listPickLabel").textContent = listKind === "bee" ? "Choose a bee" : "Choose a grade";
+  const box = $("listPickTiles");
+  box.className = "tiles" + (opts.length === 3 ? " three" : "");
+  box.innerHTML = "";
+  opts.forEach(([k, big, small]) => {
+    const b = document.createElement("button");
+    b.className = "tile" + (k === listPick ? " sel" : "");
+    b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
+    b.onclick = () => { listPick = k; renderListTiles(); renderWordList(); };
+    box.appendChild(b);
+  });
+}
+$("listModeBee").onclick = () => { listKind = "bee"; renderListTiles(); renderWordList(); };
+$("listModeGrade").onclick = () => { listKind = "grade"; renderListTiles(); renderWordList(); };
+
 async function renderWordList() {
-  const g = listGrade, words = WORDS[g] || [];
-  $("listStatus").textContent = `Loading ${label(g)} recordings… 🎧`;
+  const key = listPick, words = listWords() || [];
+  $("listStatus").textContent = `${label(key)} · ${words.length} words · loading recordings… 🎧`;
   $("listWords").innerHTML = words.map((w, i) =>
-    `<li class="wordrow"><span class="num">${i + 1}</span><span class="w">${esc(w.word)}</span>` +
-    `<button class="playbtn" data-i="${i}" title="Hear ${esc(w.word)}" aria-label="Hear ${esc(w.word)}">▶</button></li>`).join("");
-  await loadAudioFor(g); // lazy-load only this grade's recordings
-  if (g === listGrade) $("listStatus").textContent = `${label(g)} · ${words.length} words`;
+    `<li class="wordrow"><div class="rowline">` +
+    `<button class="playbtn" data-i="${i}" title="Hear this word" aria-label="Hear ${esc(w.word)}">▶</button>` +
+    `<span class="num">${i + 1}</span><span class="w">${esc(w.word)}</span>` +
+    `<button class="expandbtn" data-i="${i}" aria-expanded="false" title="Show meaning" aria-label="Show meaning of ${esc(w.word)}">⌄</button></div>` +
+    `<div class="worddetail" id="detail-${i}"><span class="pos">${esc(w.pos)}</span>` +
+    `<div style="margin-top:10px">${esc(w.def)}</div>` +
+    `<div class="sentence">${esc(L.sentenceFor(w)).replace("____", '<span class="blank">____</span>')}</div></div></li>`).join("");
+  // Move-on button at the end of a grade list
+  const nextGrade = { grade6: ["grade7", "7th"], grade7: ["grade8", "8th"] }[key];
+  const move = $("moveOn");
+  if (listKind === "grade" && nextGrade) {
+    move.textContent = `Move on to ${nextGrade[1]} grade →`;
+    move.classList.remove("hide");
+    move.onclick = () => { listPick = nextGrade[0]; renderListTiles(); renderWordList(); };
+  } else move.classList.add("hide");
+  await loadAudioFor(key); // lazy-load only this set's recordings
+  if (key === listPick) $("listStatus").textContent = `${label(key)} · ${words.length} words`;
 }
 function stopPlayingBtn() { if (playingBtn) { playingBtn.classList.remove("playing"); playingBtn.textContent = "▶"; playingBtn = null; } }
-$("listWords").addEventListener("click", e => {
-  const btn = e.target.closest(".playbtn"); if (!btn) return;
-  const w = (WORDS[listGrade] || [])[Number(btn.dataset.i)]; if (!w) return;
-  audio.pause(); stopPlayingBtn();
-  playingBtn = btn; btn.classList.add("playing"); btn.textContent = "🔊";
-  audio.onended = stopPlayingBtn;
-  audio.src = (window.AUDIO_DATA && window.AUDIO_DATA[w.audio]) || w.audio;
-  audio.currentTime = 0;
-  audio.play().catch(() => { stopPlayingBtn();
-    try { const u = new SpeechSynthesisUtterance(w.word); u.lang = "en-US"; u.rate = .85;
-      speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (err) {} });
+$("listWords").addEventListener("click", async e => {
+  const play = e.target.closest(".playbtn"), exp = e.target.closest(".expandbtn");
+  if (exp) {
+    const d = $("detail-" + exp.dataset.i), open = d.classList.toggle("open");
+    exp.setAttribute("aria-expanded", String(open));
+    return;
+  }
+  if (!play) return;
+  const w = (listWords() || [])[Number(play.dataset.i)]; if (!w) return;
+  await loadAudioFor(listPick);
+  stopPlayingBtn();
+  playingBtn = play; play.classList.add("playing"); play.textContent = "🔊";
+  playWord(w, stopPlayingBtn);
 });
-function openWordList(from) { listReturn = from; show("wordlist"); renderWordList(); }
-$("openWordList").onclick = () => openWordList("auth");
+function openWordList(from) {
+  listReturn = from; renderListTiles(); show("wordlist"); renderWordList();
+}
 $("openWordListHome").onclick = () => openWordList("home");
 $("wordListBack").onclick = () => { audio.pause(); stopPlayingBtn();
-  if (listReturn === "home" && me) showHome(); else show("auth"); };
+  if (listReturn === "home" && me) showHome(); else show("landing"); };
 
-/* ---------- Quiz (typing) ---------- */
-function startRun(words, isPractice) {
+/* ---------- Quiz: type it or say it ---------- */
+let answerMode = "type";             // "type" | "voice"
+let recognition = null, listening = false;
+function setAnswerMode(m) {
+  answerMode = m;
+  $("ansType").classList.toggle("sel", m === "type");
+  $("ansVoice").classList.toggle("sel", m === "voice");
+  $("micRow").classList.toggle("on", m === "voice");
+  const ans = $("answer");
+  ans.readOnly = m === "voice";
+  ans.placeholder = m === "voice" ? "your spoken spelling appears here…" : "type the spelling…";
+  $("quizNote").innerHTML = m === "voice"
+    ? "Say the letters, then say <kbd>submit</kbd> — or tap Submit. Say <kbd>clear</kbd> to start over, <kbd>repeat</kbd> to hear the word again."
+    : "Press <kbd>Enter</kbd> to submit · the word is never shown before you answer";
+  if (m === "type") { stopListening(); ans.focus(); }
+}
+$("ansType").onclick = () => setAnswerMode("type");
+$("ansVoice").onclick = () => setAnswerMode("voice");
+
+function stopListening() {
+  if (recognition && listening) { try { recognition.stop(); } catch (e) {} }
+  listening = false;
+  $("micBtn").classList.remove("listening");
+}
+$("micBtn").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    $("heard").textContent = "🎤 Voice spelling needs Chrome or Edge — typing still works here.";
+    return;
+  }
+  if (listening) { stopListening(); return; }
+  recognition = new SR();
+  recognition.lang = "en-US";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = ev => {
+    let finalText = "", interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const t = ev.results[i][0].transcript;
+      if (ev.results[i].isFinal) finalText += t + " "; else interim += t;
+    }
+    if (interim) $("heard").textContent = "Heard: " + interim;
+    if (!finalText.trim()) return;
+    const parsed = L.parseSpoken(finalText);
+    if (parsed.command === "clear") { $("answer").value = ""; $("heard").textContent = "Cleared — spell it again."; return; }
+    if (parsed.command === "repeat") { play(); return; }
+    if (parsed.letters) {
+      const ans = $("answer");
+      ans.value = (ans.value + parsed.letters).replace(/\s+/g, " ");
+      $("heard").textContent = "Heard letters: " + ans.value;
+    }
+    if (parsed.command === "submit") { stopListening(); submitSpelling(); }
+  };
+  recognition.onerror = ev => {
+    stopListening();
+    $("heard").textContent = ev.error === "not-allowed"
+      ? "🎤 Microphone blocked — allow mic access, or type it instead."
+      : "🎤 Didn’t catch that — tap the mic and try again.";
+  };
+  recognition.onend = () => { listening = false; $("micBtn").classList.remove("listening"); };
+  try {
+    recognition.start();
+    listening = true;
+    $("micBtn").classList.add("listening");
+    $("heard").textContent = "🎤 Listening… spell the word letter by letter, then say “submit”.";
+  } catch (e) { /* already started */ }
+};
+$("clearBtn").onclick = () => { $("answer").value = ""; $("heard").textContent = ""; if (answerMode === "type") $("answer").focus(); };
+
+function startRun(words, isPractice, runInfo) {
   practiceMode = isPractice;
+  run = runInfo;
   queue = shuffle(words); idx = 0; results = [];
   show("quiz");
-  $("who").textContent = "🐝 " + me.account.name + " · " + (isPractice ? "Dictionary practice" : label(grade));
+  $("who").textContent = "🐝 " + me.account.name + " · " + run.label;
+  setAnswerMode(answerMode);
   showWord();
 }
 $("begin").onclick = async () => {
   const btn = $("begin"); btn.disabled = true; btn.textContent = "Loading recordings… 🎧";
-  await loadAudioFor(grade);
+  await loadAudioFor(pick);
   btn.disabled = false; btn.textContent = "▶ Start spelling";
-  startRun(WORDS[grade], false);
+  const words = practiceModeKind === "bee" ? SETS.bees[pick] : SETS.grades[pick];
+  startRun(words, false, {
+    kind: practiceModeKind, key: pick, label: label(pick),
+    showClue: practiceModeKind === "grade"   // bee practice: no definition/POS
+  });
 };
 $("practiceMissed").onclick = async () => {
   const list = missedList(); if (!list.length) return;
   const byWord = {};
-  Object.values(WORDS).flat().forEach(w => { byWord[w.word.toLowerCase()] = w; });
+  Object.values(SETS.grades).flat().forEach(w => { byWord[w.word.toLowerCase()] = w; });
   const words = list.map(m => byWord[m.word.toLowerCase()]).filter(Boolean);
-  await Promise.all([...new Set(list.map(m => m.grade))].map(loadAudioFor));
-  startRun(words, true);
+  await Promise.all([...new Set(words.map(w => w.srcGrade))].map(loadAudioFile));
+  startRun(words, true, { kind: "dict", key: "dict", label: "Wrong-words practice", showClue: true });
 };
-$("quitBtn").onclick = () => { clearTimeout(advanceTimer); audio.pause(); showHome(); };
+$("quitBtn").onclick = () => { clearTimeout(advanceTimer); stopListening(); audio.pause(); showHome(); };
 
 function showWord() {
   locked = false;
   const w = queue[idx];
-  $("prog").textContent = `Word ${idx+1} / ${queue.length}`;
+  $("prog").textContent = `Word ${idx + 1} / ${queue.length}`;
   $("fill").style.width = (idx / queue.length * 100) + "%";
-  $("pos").textContent = w.pos; $("def").textContent = w.def;
+  $("clue").innerHTML = run.showClue
+    ? `<span class="pos">${esc(w.pos)}</span><p class="def">${esc(w.def)}</p>`
+    : `<p class="beeclue">🏆 ${esc(run.label)} — listen carefully, then spell it.</p>`;
   $("feedback").innerHTML = ""; $("feedback").className = "feedback";
   const ans = $("answer");
   ans.value = ""; ans.disabled = false; ans.className = "";
+  $("heard").textContent = answerMode === "voice"
+    ? "Tap the mic, then spell the word out loud, letter by letter." : "";
   $("submitBtn").disabled = false; $("submitBtn").textContent = "Submit spelling ✓";
   wordStart = performance.now();
-  ans.focus();
+  if (answerMode === "type") ans.focus();
   play();
 }
-function play() {
-  const w = queue[idx]; if (!w) return;
-  audio.pause();
-  audio.src = (window.AUDIO_DATA && window.AUDIO_DATA[w.audio]) || w.audio;
-  audio.currentTime = 0;
-  audio.play().catch(() => {
-    try { const u = new SpeechSynthesisUtterance(w.word); u.lang = "en-US"; u.rate = .85;
-      speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) {}
-  });
-}
-$("spk").onclick = () => { play(); $("answer").focus(); };
+function play() { const w = queue[idx]; if (w) playWord(w); }
+$("spk").onclick = () => { play(); if (answerMode === "type") $("answer").focus(); };
 $("answer").addEventListener("keydown", e => { if (e.key === "Enter") submitSpelling(); });
 $("submitBtn").onclick = () => submitSpelling();
 
@@ -210,13 +362,15 @@ function submitSpelling() {
   if (!guess) {
     const ans = $("answer");
     ans.classList.remove("shake"); void ans.offsetWidth; ans.classList.add("shake");
-    ans.focus(); return;
+    if (answerMode === "type") ans.focus();
+    return;
   }
+  stopListening();
   locked = true;
   const w = queue[idx];
   const secs = (performance.now() - wordStart) / 1000;
-  const ok = L.isCorrect(guess, w);
-  results.push({ word: w.word, pos: w.pos, def: w.def, guess, ok, secs });
+  const ok = L.isCorrect(guess, w);   // capitalization silently required for capitalized words
+  results.push({ word: w.word, pos: w.pos, def: w.def, guess, ok, secs, grade: w.srcGrade });
   if (practiceMode && ok) L.removeMissed(store, me.key, w.word);
   $("fill").style.width = ((idx + 1) / queue.length * 100) + "%";
   const fb = $("feedback"), card = $("quiz"), ans = $("answer");
@@ -239,59 +393,62 @@ function submitSpelling() {
 function next() { idx++; if (idx < queue.length) showWord(); else finish(); }
 
 function finish() {
+  stopListening();
   audio.pause();
   const correct = results.filter(r => r.ok).length, total = results.length;
   const acc = total ? Math.round(correct / total * 100) : 0;
   const totalSecs = results.reduce((a, r) => a + r.secs, 0), avg = total ? totalSecs / total : 0;
   let scoreLine = "";
   if (!practiceMode) {
-    const acct = L.recordRun(store, me.key, grade, results);
+    const acct = L.recordRun(store, me.key, run.key, results);
     refreshMe();
     scoreLine = `<p class="scorebig">⭐ +${correct} added to your score — total <b>${acct.totalScore}</b></p>`;
   } else {
-    scoreLine = `<p class="center">Dictionary practice — score unchanged. ${missedList().length} word(s) still in your dictionary.</p>`;
+    scoreLine = `<p class="center">Wrong-words practice — score unchanged. ${missedList().length} word(s) still in your list.</p>`;
   }
   const missed = results.filter(r => !r.ok);
-  const title = acc === 100 ? "👑 PERFECT SCORE!" : acc >= 90 ? "🏆 Spelling Champion!" : acc >= 70 ? "🔥 Great job!" : "🐝 Keep practicing!";
+  const title = acc === 100 ? "👑 PERFECT SCORE!" : acc >= 90 ? "🏆 Spelling Champion!" : acc >= 70 ? "🚀 Great job!" : "🐝 Keep practicing!";
   $("done").innerHTML = `<div class="resulttitle">${title}</div>
-  <p class="center" style="color:var(--muted);font-weight:800">${esc(me.account.name)} · ${practiceMode ? "Dictionary practice" : label(grade)}</p>
+  <p class="center" style="color:var(--muted);font-weight:800">${esc(me.account.name)} · ${esc(run.label)}</p>
   <div class="stats"><div class="stat"><b>${correct}/${total}</b><span>Correct</span></div>
   <div class="stat"><b>${acc}%</b><span>Accuracy</span></div>
   <div class="stat"><b>${avg.toFixed(1)}s</b><span>Average time</span></div>
-  <div class="stat"><b>${Math.floor(totalSecs/60)}m ${Math.round(totalSecs%60)}s</b><span>Total time</span></div></div>
+  <div class="stat"><b>${Math.floor(totalSecs / 60)}m ${Math.round(totalSecs % 60)}s</b><span>Total time</span></div></div>
   ${scoreLine}
-  ${missed.length ? `<h3>Added to your dictionary 📖</h3><ul class="missed">${missed.map(r =>
-    `<li><b>${esc(r.word)}</b> — ${esc(r.def)} <span class="small">(you typed: ${esc(r.guess)})</span></li>`).join("")}</ul>`
+  ${missed.length ? `<h3>${practiceMode ? "Still to practice" : "Added to your wrong words"} 📖</h3><ul class="missed">${missed.map(r =>
+    `<li><b>${esc(r.word)}</b> — ${esc(r.def)} <span class="small">(you answered: ${esc(r.guess)})</span></li>`).join("")}</ul>`
     : "<p class='center' style='font-size:21px;font-weight:800'>You spelled every single word correctly! 🎉</p>"}
   <div>${boardHTML()}</div>
   <button class="btn" id="againBtn">Play again 🔁</button>
-  <button class="btn ghost" id="homeBtn">🏠 Home</button>`;
+  <button class="btn ghost" id="homeBtn">🏠 Practice home</button>
+  <button class="btn ghost" id="landingBtn">🚀 Main menu</button>`;
   show("done");
   $("againBtn").onclick = () => practiceMode ? $("practiceMissed").click() : $("begin").click();
   $("homeBtn").onclick = showHome;
+  $("landingBtn").onclick = () => show("landing");
   if (acc >= 70) confetti();
 }
 
 function confetti() {
   const c = $("confetti"), x = c.getContext("2d");
   c.width = innerWidth; c.height = innerHeight;
-  const cols = ["#ff5d47","#00b8a9","#6c5ce7","#ffc531","#ff8fab"];
-  const ps = Array.from({length:190}, () => ({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,
-    w:6+Math.random()*8,h:8+Math.random()*10,vy:2+Math.random()*4,vx:-2+Math.random()*4,
-    r:Math.random()*Math.PI,vr:-.1+Math.random()*.2,col:cols[Math.floor(Math.random()*cols.length)]}));
+  const cols = ["#37e0ff", "#8b7bff", "#ff7ad9", "#ffd94d", "#3dffb0"];
+  const ps = Array.from({ length: 190 }, () => ({ x: Math.random() * c.width, y: -20 - Math.random() * c.height * .5,
+    w: 6 + Math.random() * 8, h: 8 + Math.random() * 10, vy: 2 + Math.random() * 4, vx: -2 + Math.random() * 4,
+    r: Math.random() * Math.PI, vr: -.1 + Math.random() * .2, col: cols[Math.floor(Math.random() * cols.length)] }));
   let t = 0;
-  (function frame(){ x.clearRect(0,0,c.width,c.height);
-    ps.forEach(p => { p.y+=p.vy; p.x+=p.vx; p.r+=p.vr; x.save(); x.translate(p.x,p.y); x.rotate(p.r);
-      x.fillStyle=p.col; x.fillRect(-p.w/2,-p.h/2,p.w,p.h); x.restore(); });
-    if (++t < 240) requestAnimationFrame(frame); else x.clearRect(0,0,c.width,c.height);
+  (function frame() { x.clearRect(0, 0, c.width, c.height);
+    ps.forEach(p => { p.y += p.vy; p.x += p.vx; p.r += p.vr; x.save(); x.translate(p.x, p.y); x.rotate(p.r);
+      x.fillStyle = p.col; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); });
+    if (++t < 240) requestAnimationFrame(frame); else x.clearRect(0, 0, c.width, c.height);
   })();
 }
 
-/* ---------- Boot: account required ---------- */
+/* ---------- Boot: landing with Practice / Word List ---------- */
 (function boot() {
   if (!L || typeof WORDS === "undefined") { document.body.insertAdjacentHTML("beforeend",
     '<p style="text-align:center;font-weight:900;padding:20px">⚠️ The app files didn’t load. Please refresh the page.</p>'); return; }
   const cur = L.currentAccount(store);
-  if (cur) { me = cur; showHome(); }
-  else { show("auth"); $("username").focus(); }
+  if (cur) me = cur;
+  show("landing");
 })();

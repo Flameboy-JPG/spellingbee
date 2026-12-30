@@ -38,7 +38,7 @@
     yankee:"y", zulu:"z"
   };
   var COMMANDS = { submit:1, done:1, finished:1, enter:1, check:1, "that's it":1, "thats it":1 };
-  var IGNORED = { capital:1, uppercase:1, lowercase:1, letter:1, letters:1, spell:1, spelling:1, the:1, word:1, is:1, and:1, then:1, um:1, uh:1 };
+  var IGNORED = { lowercase:1, letter:1, letters:1, spell:1, spelling:1, the:1, word:1, is:1, and:1, then:1, um:1, uh:1 };
 
   // Parse a speech transcript into spelled letters.
   // Handles "a b c", "ay bee cee", NATO, "double l", hyphens ("s-e-l-f"),
@@ -62,9 +62,10 @@
       command = "submit";
       tokens = tokens.slice(0, -1);
     }
-    var out = "";
+    var out = "", capNext = false;
     for (var i = 0; i < tokens.length; i++) {
       var tok = tokens[i];
+      if (tok === "capital" || tok === "uppercase" || tok === "big") { capNext = true; continue; }
       if (IGNORED[tok]) continue;
       if (tok === "double" && i + 1 < tokens.length) {
         var nxt = LETTER_WORDS[tokens[i + 1]] || (tokens[i + 1].length === 1 ? tokens[i + 1] : null);
@@ -73,11 +74,11 @@
       if (tok === "hyphen" || tok === "dash" || tok === "-") { out += "-"; continue; }
       if (tok === "space") { out += " "; continue; }
       if (tok === "apostrophe") { out += "'"; continue; }
-      if (LETTER_WORDS[tok]) { out += LETTER_WORDS[tok]; continue; }
+      if (LETTER_WORDS[tok]) { out += capNext ? LETTER_WORDS[tok].toUpperCase() : LETTER_WORDS[tok]; capNext = false; continue; }
       // Hyphenated letters: s-e-l-f
       if (/^[a-z](-[a-z])+$/.test(tok)) { out += tok.replace(/-/g, ""); continue; }
       // Single character
-      if (/^[a-z]$/.test(tok)) { out += tok; continue; }
+      if (/^[a-z]$/.test(tok)) { out += capNext ? tok.toUpperCase() : tok; capNext = false; continue; }
       // Anything else (whole words, filler) is ignored, so saying the
       // word itself instead of spelling it never counts.
     }
@@ -107,6 +108,75 @@
     var g = normalizeAnswer(guess);
     if (g === normalizeAnswer(wordObj.word)) return true;
     return (wordObj.alt || []).some(function (a) { return g === normalizeAnswer(a); });
+  }
+
+
+  // ---- Sets: grades (6th 50 / 7th 50 / 8th 100) and bees ----
+  // Two Bee = 6th grade list (50). Three Bee = 7th + 8th lists (150).
+  function tag(words, src) {
+    return (words || []).map(function (w) {
+      var c = {}; for (var k in w) c[k] = w[k]; c.srcGrade = src; return c;
+    });
+  }
+  function buildSets(WORDS) {
+    var g6 = tag(WORDS.grade6, "grade6"), g7 = tag(WORDS.grade7, "grade7");
+    var g8a = tag(WORDS.grade8a, "grade8a"), g8b = tag(WORDS.grade8b, "grade8b");
+    var g8 = g8a.concat(g8b);
+    return {
+      grades: { grade6: g6, grade7: g7, grade8: g8 },
+      bees: { two: g6.slice(), three: g7.concat(g8) },
+      audioFor: {
+        grade6: ["grade6"], grade7: ["grade7"], grade8: ["grade8a", "grade8b"],
+        two: ["grade6"], three: ["grade7", "grade8a", "grade8b"]
+      }
+    };
+  }
+
+  // Example sentence with a blank where the word goes. Never contains
+  // the word itself. Templates vary by part of speech + a hash of the
+  // word so the list does not read identically row after row.
+  var SENTENCES = {
+    noun: [
+      "The astronaut wrote about the ____ in the mission log.",
+      "Everyone on the space station was talking about the ____.",
+      "She pointed at the ____ through the telescope.",
+      "The ____ was the most interesting part of the exhibit."
+    ],
+    "plural noun": [
+      "The ____ drifted past the window of the spacecraft.",
+      "We counted the ____ in the photograph from orbit.",
+      "The museum display was full of ____."
+    ],
+    "proper noun": [
+      "We learned about ____ on our map of the world.",
+      "The rocket crew sent a postcard from ____.",
+      "____ was marked with a gold star on the classroom globe."
+    ],
+    adjective: [
+      "It was a very ____ day aboard the space station.",
+      "The comet looked ____ against the dark sky.",
+      "She gave a ____ answer that impressed the whole crew."
+    ],
+    verb: [
+      "The crew decided to ____ before the launch window closed.",
+      "He promised to ____ as soon as the signal arrived.",
+      "They had to ____ carefully in zero gravity."
+    ],
+    adverb: [
+      "She answered ____ and smiled at the judges.",
+      "The satellite moved ____ across the night sky.",
+      "He spelled the word ____, letter by letter."
+    ],
+    interjection: [
+      "\"____!\" she shouted when the rocket lifted off.",
+      "The crowd yelled \"____!\" as the capsule splashed down."
+    ]
+  };
+  function sentenceFor(wordObj) {
+    var list = SENTENCES[wordObj.pos] || SENTENCES.noun;
+    var h = 0, w = String(wordObj.word || "");
+    for (var i = 0; i < w.length; i++) h = (h * 31 + w.charCodeAt(i)) >>> 0;
+    return list[h % list.length];
   }
 
   // ---- Local accounts (localStorage only; NOT secure, browser-local) ----
@@ -190,7 +260,7 @@
         var mk = r.word.toLowerCase();
         var prev = acct.missed[mk];
         acct.missed[mk] = {
-          word: r.word, pos: r.pos || "", def: r.def || "", grade: grade,
+          word: r.word, pos: r.pos || "", def: r.def || "", grade: r.grade || grade,
           count: (prev ? prev.count : 0) + 1, lastGuess: r.guess || "",
           lastMissedAt: new Date().toISOString()
         };
@@ -222,6 +292,7 @@
 
   var api = {
     parseSpoken: parseSpoken, normalizeAnswer: normalizeAnswer, isCorrect: isCorrect,
+    buildSets: buildSets, sentenceFor: sentenceFor,
     hasCapital: hasCapital, caseOnlyWrong: caseOnlyWrong,
     loadAccounts: loadAccounts, saveAccounts: saveAccounts, hashPassword: hashPassword,
     createAccount: createAccount, login: login, currentAccount: currentAccount,
