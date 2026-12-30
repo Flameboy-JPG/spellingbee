@@ -1,145 +1,154 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Flame Spelling Bee 🐝🔥</title>
+<meta name="description" content="Hear the word, spell it out loud, climb the leaderboard.">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;min-height:100vh;background:linear-gradient(135deg,#1a0505,#4a0e0e 35%,#7c1d02 65%,#b45309);background-size:200% 200%;animation:bg 14s ease infinite;overflow-x:hidden}
+*{box-sizing:border-box}
+:root{--gold:#fbbf24;--orange:#ea580c;--ink:#2a0a00}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff;min-height:100vh;background:linear-gradient(135deg,#160303,#4a0e0e 35%,#7c1d02 65%,#b45309);background-size:220% 220%;animation:bg 16s ease infinite;overflow-x:hidden}
 @keyframes bg{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
-.bee{position:fixed;font-size:34px;animation:fly 9s ease-in-out infinite;pointer-events:none;filter:drop-shadow(0 4px 8px #0008)}
-@keyframes fly{0%{transform:translate(-10vw,70vh) rotate(-8deg)}50%{transform:translate(50vw,18vh) rotate(10deg)}100%{transform:translate(110vw,60vh) rotate(-8deg)}}
-.wrap{max-width:760px;margin:0 auto;padding:28px 16px 60px;position:relative}
-h1{text-align:center;font-size:clamp(34px,7vw,56px);margin:8px 0 2px;text-shadow:0 4px 24px #f97316aa;letter-spacing:.5px}
-.sub{text-align:center;opacity:.9;margin-bottom:22px}
-.card{background:rgba(255,255,255,.1);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:24px;padding:26px;box-shadow:0 20px 50px #0007;animation:pop .35s ease}
+.bee{position:fixed;font-size:34px;animation:fly 10s ease-in-out infinite;pointer-events:none;filter:drop-shadow(0 4px 8px #0008);z-index:1}
+@keyframes fly{0%{transform:translate(-10vw,72vh) rotate(-8deg)}50%{transform:translate(52vw,16vh) rotate(10deg)}100%{transform:translate(110vw,62vh) rotate(-8deg)}}
+.wrap{max-width:780px;margin:0 auto;padding:26px 16px 64px;position:relative;z-index:2}
+h1{text-align:center;font-size:clamp(34px,7vw,58px);margin:6px 0 2px;text-shadow:0 4px 26px #f97316bb;letter-spacing:.5px}
+.sub{text-align:center;opacity:.92;margin-bottom:20px}
+.card{background:rgba(255,255,255,.1);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.25);border-radius:24px;padding:26px;box-shadow:0 22px 54px #0007;animation:pop .35s ease}
 @keyframes pop{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1}}
+.hide{display:none!important}
 label{font-weight:700;display:block;margin:14px 0 8px}
-input[type=text]{width:100%;padding:15px 18px;font-size:20px;border-radius:14px;border:2px solid #ffffff55;background:#0006;color:#fff;outline:none}
-input:focus{border-color:#fbbf24;box-shadow:0 0 0 4px #fbbf2433}
+input[type=text],input[type=password]{width:100%;padding:15px 18px;font-size:19px;border-radius:14px;border:2px solid #ffffff55;background:#0006;color:#fff;outline:none}
+input:focus{border-color:var(--gold);box-shadow:0 0 0 4px #fbbf2433}
+.tabs{display:flex;gap:10px;margin-bottom:6px}
+.tab{flex:1;padding:13px;border-radius:14px;border:2px solid #ffffff44;background:#0005;color:#fff;font-size:17px;font-weight:800;cursor:pointer;transition:.15s}
+.tab.sel{background:linear-gradient(135deg,#f59e0b,var(--orange));border-color:#fde68a;color:var(--ink)}
+.btn{display:block;width:100%;margin-top:18px;padding:16px;border:0;border-radius:16px;background:linear-gradient(135deg,var(--gold),var(--orange));color:var(--ink);font-size:20px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0007;transition:.15s}
+.btn:hover:not(:disabled){transform:translateY(-2px) scale(1.01)}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.ghost{background:#0006;color:#fff;border:2px solid #ffffff44;box-shadow:none;font-size:16px;padding:12px}
+.err{color:#fecaca;font-weight:700;min-height:24px;margin-top:12px;text-align:center}
+.note{opacity:.85;font-size:13.5px;text-align:center;margin-top:12px;line-height:1.5}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.chip{background:#0006;border:1px solid #fbbf2466;border-radius:99px;padding:7px 16px;font-weight:800}
+.chip b{color:#fde68a}
+.linkbtn{background:none;border:0;color:#fde68a;font-weight:800;cursor:pointer;font-size:15px;text-decoration:underline}
 .grades{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
 .grade{padding:18px 10px;border-radius:16px;border:2px solid #ffffff44;background:#0005;color:#fff;font-size:19px;font-weight:800;cursor:pointer;transition:.15s}
-.grade:hover{transform:translateY(-2px)}.grade.sel{background:linear-gradient(135deg,#f59e0b,#ea580c);border-color:#fde68a;box-shadow:0 10px 26px #ea580c88}
-.btn{display:block;width:100%;margin-top:20px;padding:16px;border:0;border-radius:16px;background:linear-gradient(135deg,#fbbf24,#ea580c);color:#2a0a00;font-size:21px;font-weight:900;cursor:pointer;box-shadow:0 12px 30px #0007;transition:.15s}
-.btn:hover{transform:translateY(-2px) scale(1.01)}
+.grade:hover{transform:translateY(-2px)}
+.grade.sel{background:linear-gradient(135deg,#f59e0b,var(--orange));border-color:#fde68a;box-shadow:0 10px 26px #ea580c88;color:var(--ink)}
 .bar{height:16px;background:#0007;border-radius:99px;overflow:hidden;border:1px solid #fff4}
-.fill{height:100%;width:0;background:repeating-linear-gradient(45deg,#fbbf24 0 16px,#111 16px 32px);transition:width .5s ease;border-radius:99px}
+.fill{height:100%;width:0;background:repeating-linear-gradient(45deg,var(--gold) 0 16px,#111 16px 32px);transition:width .5s ease;border-radius:99px}
 .meta{display:flex;justify-content:space-between;font-weight:800;margin:6px 2px 10px}
-.pos{display:inline-block;background:#fbbf24;color:#431407;font-weight:900;padding:4px 14px;border-radius:99px;text-transform:capitalize}
-.def{font-size:clamp(20px,4vw,27px);line-height:1.45;margin:16px 0 22px}
-.speaker{display:flex;align-items:center;gap:16px;margin:8px 0 20px}
-.spk{width:92px;height:92px;border-radius:50%;border:3px solid #fde68a;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 55%,#ea580c);font-size:44px;cursor:pointer;animation:pulse 1.8s infinite;flex:none}
+.pos{display:inline-block;background:var(--gold);color:#431407;font-weight:900;padding:4px 14px;border-radius:99px;text-transform:capitalize}
+.def{font-size:clamp(20px,4vw,27px);line-height:1.45;margin:16px 0 20px}
+.speaker{display:flex;align-items:center;gap:16px;margin:8px 0 18px}
+.spk{width:88px;height:88px;border-radius:50%;border:3px solid #fde68a;background:radial-gradient(circle at 35% 30%,#fde68a,#f59e0b 55%,var(--orange));font-size:42px;cursor:pointer;animation:pulse 1.9s infinite;flex:none}
 @keyframes pulse{0%{box-shadow:0 0 0 0 #fbbf2488}70%{box-shadow:0 0 0 24px transparent}100%{box-shadow:0 0 0 0 transparent}}
-.feedback{min-height:64px;font-size:22px;font-weight:800;text-align:center;margin-top:16px}
-.good{color:#86efac;animation:pop .3s}.bad{color:#fca5a5}
+.micwrap{text-align:center;margin:6px 0 4px}
+.mic{width:118px;height:118px;border-radius:50%;border:4px solid #fde68a;background:radial-gradient(circle at 35% 30%,#fff7ed,#f59e0b 55%,#c2410c);font-size:54px;cursor:pointer;transition:.15s;box-shadow:0 16px 36px #0008}
+.mic:hover{transform:scale(1.04)}
+.mic.listening{background:radial-gradient(circle at 35% 30%,#fecaca,#ef4444 55%,#991b1b);animation:micpulse 1.1s infinite}
+@keyframes micpulse{0%{box-shadow:0 0 0 0 #ef4444aa}70%{box-shadow:0 0 0 30px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.micstatus{font-weight:800;margin-top:12px;min-height:26px;font-size:17px}
+.tiles{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;min-height:56px;margin:14px 0 4px}
+.tile{min-width:44px;height:52px;padding:0 8px;display:flex;align-items:center;justify-content:center;background:#0007;border:2px solid var(--gold);border-radius:12px;font-size:27px;font-weight:900;text-transform:uppercase;color:#fde68a;animation:tilein .22s ease}
+@keyframes tilein{from{opacity:0;transform:translateY(8px) scale(.8)}to{opacity:1}}
+.tile.empty{border-style:dashed;border-color:#ffffff44;color:#ffffff66;background:#0004}
+.heard{opacity:.8;font-size:14px;text-align:center;min-height:20px;font-style:italic}
+.rowbtns{display:flex;gap:10px;margin-top:16px}
+.rowbtns .btn{margin-top:0}
+.feedback{min-height:66px;font-size:22px;font-weight:800;text-align:center;margin-top:16px}
+.good{color:#86efac}.bad{color:#fca5a5}
 .shake{animation:shake .45s}@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
 .bounce{animation:bounce .55s}@keyframes bounce{40%{transform:translateY(-14px) scale(1.02)}}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:18px 0}
-.stat{background:#0006;border:1px solid #fff3;border-radius:16px;padding:16px;text-align:center}.stat b{font-size:30px;display:block;color:#fde68a}
-table{width:100%;border-collapse:collapse;margin-top:12px}th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #fff2}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:12px;margin:18px 0}
+.stat{background:#0006;border:1px solid #fff3;border-radius:16px;padding:16px;text-align:center}
+.stat b{font-size:29px;display:block;color:#fde68a}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{padding:10px 8px;text-align:left;border-bottom:1px solid #fff2}
 .podium{display:flex;align-items:flex-end;gap:10px;justify-content:center;margin:20px 0 6px}
 .pod{flex:1;max-width:180px;text-align:center;background:#0006;border:1px solid #fbbf2466;border-radius:16px 16px 0 0;padding:14px 6px}
 .pod .medal{font-size:38px}.pod.first{padding-top:34px;background:linear-gradient(180deg,#f59e0b55,#0006)}
-.missed li{margin:6px 0;font-size:18px}.hide{display:none}canvas{position:fixed;inset:0;pointer-events:none;z-index:50}
-.small{opacity:.85;font-size:14px;text-align:center}
-</style></head><body><div class="bee">🐝</div><canvas id="confetti"></canvas>
-<div class="wrap"><h1>🐝 Flame Spelling Bee 🔥</h1><div class="sub">Hear the word. Spell it. Become the champion.</div>
+.missed li{margin:7px 0;font-size:17px;line-height:1.45}
+.dictword{background:#0005;border:1px solid #fff3;border-radius:16px;padding:14px 16px;margin:10px 0}
+.dictword b{font-size:20px;color:#fde68a}
+.countpill{background:#ef4444;border-radius:99px;padding:1px 10px;font-size:13px;font-weight:900;margin-left:8px;vertical-align:2px}
+.small{opacity:.85;font-size:14px}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:50}
+@media(max-width:520px){.card{padding:20px 16px}.mic{width:104px;height:104px}}
+</style></head><body>
+<div class="bee" aria-hidden="true">🐝</div><canvas id="confetti"></canvas>
+<div class="wrap">
+<h1>🐝 Flame Spelling Bee 🔥</h1>
+<div class="sub">Hear the word. Spell it <b>out loud</b>. Climb the leaderboard.</div>
 
-<section id="start" class="card">
-<label for="name">Your name</label><input id="name" type="text" placeholder="Type your name" autocomplete="off">
-<label>Choose your grade</label><div class="grades" id="grades"></div>
-<button class="btn" id="begin">Start Spelling ▶</button>
-<div id="boardStart"></div>
+<!-- AUTH -->
+<section id="auth" class="card">
+  <div class="tabs">
+    <button class="tab sel" id="tabCreate">✨ Create account</button>
+    <button class="tab" id="tabLogin">🔑 Log in</button>
+  </div>
+  <label for="username">Username</label>
+  <input id="username" type="text" placeholder="Pick a username" autocomplete="username">
+  <label for="password">Password</label>
+  <input id="password" type="password" placeholder="Pick a password" autocomplete="current-password">
+  <button class="btn" id="authBtn">Create account &amp; play ▶</button>
+  <div class="err" id="authErr"></div>
+  <p class="note">Accounts live only in this browser (local storage) — your score, leaderboard
+  and wrong-words dictionary are saved on this device. Use the same username + password
+  here to keep your score. 🎤 Spelling is by voice, so Chrome or Edge works best.</p>
 </section>
 
+<!-- HOME -->
+<section id="home" class="card hide">
+  <div class="topbar">
+    <span class="chip">🐝 <span id="helloName"></span></span>
+    <span class="chip">⭐ Total score <b id="totalScore">0</b></span>
+    <button class="linkbtn" id="logout">Switch account</button>
+  </div>
+  <label>Choose your grade</label>
+  <div class="grades" id="grades"></div>
+  <button class="btn" id="begin">🎤 Start spelling out loud ▶</button>
+  <div class="rowbtns">
+    <button class="btn ghost" id="openDict">📖 My wrong-words dictionary <span id="dictCount"></span></button>
+  </div>
+  <div id="boardHome"></div>
+</section>
+
+<!-- DICTIONARY -->
+<section id="dict" class="card hide">
+  <div class="topbar"><h2 style="margin:4px 0">📖 Wrong-words dictionary</h2>
+  <button class="linkbtn" id="dictBack">← Back</button></div>
+  <p class="small">Every word you miss lands here with its meaning. Practice them — spell one right in practice and it leaves the dictionary. Practice doesn’t change your score.</p>
+  <div id="dictList"></div>
+  <button class="btn" id="practiceMissed">🎤 Practice these words</button>
+</section>
+
+<!-- QUIZ -->
 <section id="quiz" class="card hide">
-<div class="meta"><span id="who"></span><span id="prog"></span></div>
-<div class="bar"><div class="fill" id="fill"></div></div>
-<div style="margin-top:22px"><span class="pos" id="pos"></span><p class="def" id="def"></p></div>
-<div class="speaker"><button class="spk" id="spk" title="Hear the word">🔊</button><div><b>Press to hear the word</b><div class="small" style="text-align:left">You can press it as many times as you want.</div></div></div>
-<input id="answer" type="text" placeholder="Type the spelling here…" autocomplete="off" autocapitalize="none" spellcheck="false">
-<button class="btn" id="submit">Submit ⏎</button>
-<div class="feedback" id="feedback"></div>
+  <div class="meta"><span id="who"></span><span id="prog"></span></div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div style="margin-top:22px"><span class="pos" id="pos"></span><p class="def" id="def"></p></div>
+  <div class="speaker"><button class="spk" id="spk" title="Hear the word">🔊</button>
+    <div><b>Press to hear the word</b><div class="small">As many times as you want. Say “repeat” too.</div></div></div>
+  <div class="micwrap">
+    <button class="mic" id="mic" title="Tap and spell out loud">🎤</button>
+    <div class="micstatus" id="micStatus">Tap the mic and spell the word out loud, letter by letter.</div>
+  </div>
+  <div class="tiles" id="tiles"></div>
+  <div class="heard" id="heard"></div>
+  <div class="rowbtns">
+    <button class="btn ghost" id="clearBtn">↩ Clear</button>
+    <button class="btn" id="submitBtn">Submit spelling ✓</button>
+  </div>
+  <p class="note">No typing — voice only! Say each letter (“s… o… r…”), “double L” works,
+  and say <b>“submit”</b> or tap Submit when you’re done. Say “clear” to start over.</p>
+  <div class="feedback" id="feedback"></div>
 </section>
 
 <section id="done" class="card hide"></section>
 </div>
-<script src="words.js"></script>
-<script src="audio-grade6.js"></script>
-<script src="audio-grade7.js"></script>
-<script src="audio-grade8a.js"></script>
-<script src="audio-grade8b.js"></script>
-<script>
-const $=id=>document.getElementById(id);
-const GRADES=[["grade6","6th Grade"],["grade7","7th Grade"],["grade8a","8th Grade A"],["grade8b","8th Grade B"]];
-let grade="grade6",player="",queue=[],idx=0,results=[],wordStart=0,locked=false,audio=new Audio();
-GRADES.forEach(([k,label])=>{const b=document.createElement("button");b.className="grade"+(k===grade?" sel":"");b.textContent=label;b.onclick=()=>{grade=k;document.querySelectorAll(".grade").forEach(x=>x.classList.remove("sel"));b.classList.add("sel")};$("grades").appendChild(b)});
-const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const norm=s=>s.trim().toLowerCase().replace(/\s+/g," ");
-function scores(){try{return JSON.parse(localStorage.getItem("flameBeeScores")||"[]")}catch{return[]}}
-function boardHTML(){
- const s=scores();const names=new Set(s.map(x=>x.name.toLowerCase()));
- if(names.size<2)return s.length?'<p class="small">🏆 Leaderboard unlocks when at least 2 players have scores.</p>':"";
- const best={};s.forEach(x=>{const k=x.name.toLowerCase()+"|"+x.grade;if(!best[k]||x.correct>best[k].correct||(x.correct===best[k].correct&&x.avg<best[k].avg))best[k]=x});
- const rows=Object.values(best).sort((a,b)=>b.correct-a.correct||b.acc-a.acc||a.avg-b.avg);
- const medals=["🥇","🥈","🥉"];let pod="";
- if(rows.length>=2){const order=[rows[1],rows[0],rows[2]].filter(Boolean);pod='<div class="podium">'+order.map(r=>{const rank=rows.indexOf(r);return `<div class="pod ${rank===0?"first":""}"><div class="medal">${medals[rank]||""}</div><b>${esc(r.name)}</b><div>${r.correct}/50</div><div class="small">${label(r.grade)}</div></div>`}).join("")+"</div>"}
- return `<h2 style="text-align:center">🏆 Leaderboard</h2>${pod}<table><tr><th>#</th><th>Name</th><th>Grade</th><th>Correct</th><th>Accuracy</th><th>Avg time</th></tr>${rows.map((r,i)=>`<tr><td>${medals[i]||i+1}</td><td>${esc(r.name)}</td><td>${label(r.grade)}</td><td>${r.correct}/50</td><td>${r.acc}%</td><td>${r.avg.toFixed(1)}s</td></tr>`).join("")}</table>`;
-}
-const label=g=>(GRADES.find(x=>x[0]===g)||[])[1]||g;
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-$("boardStart").innerHTML=boardHTML();
-$("name").value=localStorage.getItem("flameBeeName")||"";
-$("begin").onclick=()=>{
- player=$("name").value.trim();if(!player){$("name").focus();$("name").placeholder="Please type your name first!";return}
- localStorage.setItem("flameBeeName",player);
- queue=shuffle(WORDS[grade]);idx=0;results=[];
- $("start").classList.add("hide");$("done").classList.add("hide");$("quiz").classList.remove("hide");
- $("who").textContent="🐝 "+player+" · "+label(grade);show();
-};
-function show(){
- locked=false;const w=queue[idx];
- $("prog").textContent=`Word ${idx+1} / ${queue.length}`;
- $("fill").style.width=(idx/queue.length*100)+"%";
- $("pos").textContent=w.pos;$("def").textContent=w.def;
- $("answer").value="";$("feedback").textContent="";$("answer").disabled=false;$("answer").focus();
- wordStart=performance.now();play();
-}
-function play(){
- const w=queue[idx];audio.pause();
- audio.src=(window.AUDIO_DATA&&window.AUDIO_DATA[w.audio])||w.audio;audio.currentTime=0;
- audio.play().catch(()=>{try{const u=new SpeechSynthesisUtterance(w.word);u.lang="en-US";u.rate=.85;speechSynthesis.cancel();speechSynthesis.speak(u)}catch{}});
-}
-$("spk").onclick=play;
-function submit(){
- if(locked)return;const w=queue[idx];const guess=$("answer").value;
- if(!guess.trim())return;
- locked=true;const secs=(performance.now()-wordStart)/1000;
- const ok=norm(guess)===norm(w.word)||(w.alt||[]).some(a=>norm(guess)===norm(a));
- results.push({word:w.word,guess:guess.trim(),ok,secs});
- const fb=$("feedback"),card=$("quiz");
- if(ok){fb.innerHTML="✅ Correct!";fb.className="feedback good";card.classList.remove("bounce");void card.offsetWidth;card.classList.add("bounce");setTimeout(next,900)}
- else{fb.innerHTML=`❌ Not quite. The correct spelling is <b>${esc(w.word)}</b>`;fb.className="feedback bad";card.classList.remove("shake");void card.offsetWidth;card.classList.add("shake");setTimeout(next,2600)}
-}
-function next(){idx++;if(idx<queue.length)show();else finish()}
-$("submit").onclick=submit;
-$("answer").addEventListener("keydown",e=>{if(e.key==="Enter")submit()});
-$("name").addEventListener("keydown",e=>{if(e.key==="Enter")$("begin").click()});
-function finish(){
- $("quiz").classList.add("hide");const d=$("done");d.classList.remove("hide");
- const correct=results.filter(r=>r.ok).length,total=results.length,acc=Math.round(correct/total*100);
- const totalSecs=results.reduce((a,r)=>a+r.secs,0),avg=totalSecs/total;
- const rec={name:player,grade,correct,total,acc,avg,totalSecs,date:new Date().toISOString()};
- const s=scores();s.push(rec);localStorage.setItem("flameBeeScores",JSON.stringify(s));
- const missed=results.filter(r=>!r.ok);
- const title=acc===100?"👑 PERFECT SCORE!":acc>=90?"🏆 Spelling Champion!":acc>=70?"🔥 Great job!":"🐝 Keep practicing!";
- d.innerHTML=`<h2 style="text-align:center;font-size:36px;margin:4px">${title}</h2><p style="text-align:center">${esc(player)} · ${label(grade)}</p>
- <div class="stats"><div class="stat"><b>${correct}/${total}</b>Correct</div><div class="stat"><b>${acc}%</b>Accuracy</div><div class="stat"><b>${avg.toFixed(1)}s</b>Average time</div><div class="stat"><b>${Math.floor(totalSecs/60)}m ${Math.round(totalSecs%60)}s</b>Total time</div></div>
- ${missed.length?`<h3>Words to practice</h3><ul class="missed">${missed.map(r=>`<li><b>${esc(r.word)}</b> <span class="small">(you wrote: ${esc(r.guess)})</span></li>`).join("")}</ul>`:"<p style='text-align:center;font-size:20px'>You spelled every single word correctly! 🎉</p>"}
- <div id="boardDone">${boardHTML()}</div>
- <button class="btn" onclick="location.reload()">Play Again 🔁</button>`;
- if(acc>=70)confetti();
-}
-function confetti(){
- const c=$("confetti"),x=c.getContext("2d");c.width=innerWidth;c.height=innerHeight;
- const cols=["#fbbf24","#f97316","#ef4444","#fde68a","#fff"];
- const ps=Array.from({length:180},()=>({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,w:6+Math.random()*8,h:8+Math.random()*10,vy:2+Math.random()*4,vx:-2+Math.random()*4,r:Math.random()*Math.PI,vr:-.1+Math.random()*.2,col:cols[Math.floor(Math.random()*cols.length)]}));
- let t=0;(function frame(){x.clearRect(0,0,c.width,c.height);ps.forEach(p=>{p.y+=p.vy;p.x+=p.vx;p.r+=p.vr;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.col;x.fillRect(-p.w/2,-p.h/2,p.w,p.h);x.restore()});if(++t<240)requestAnimationFrame(frame);else x.clearRect(0,0,c.width,c.height)})();
-}
-</script></body></html>
+<script src="logic.js" defer></script>
+<script src="words.js" defer></script>
+<script src="app.js" defer></script>
+</body></html>

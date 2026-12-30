@@ -1,0 +1,217 @@
+// Pure logic for Flame Spelling Bee: spoken-letter parsing + local accounts.
+// Works in browser (window.BeeLogic) and Node (module.exports) for tests.
+(function (root) {
+  "use strict";
+  var LETTER_WORDS = {
+    a:"a", ay:"a", aye:"a", eh:"a",
+    b:"b", bee:"b", be:"b",
+    c:"c", cee:"c", see:"c", sea:"c",
+    d:"d", dee:"d",
+    e:"e", ee:"e",
+    f:"f", ef:"f", eff:"f",
+    g:"g", gee:"g",
+    h:"h", aitch:"h", haitch:"h",
+    i:"i", eye:"i",
+    j:"j", jay:"j",
+    k:"k", kay:"k",
+    l:"l", el:"l", ell:"l",
+    m:"m", em:"m",
+    n:"n", en:"n",
+    o:"o", oh:"o", owe:"o",
+    p:"p", pee:"p", pea:"p",
+    q:"q", cue:"q", queue:"q",
+    r:"r", ar:"r", are:"r",
+    s:"s", ess:"s",
+    t:"t", tee:"t", tea:"t",
+    u:"u", you:"u", yoo:"u",
+    v:"v", vee:"v",
+    w:"w", "double-u":"w", doubleyou:"w",
+    x:"x", ex:"x",
+    y:"y", why:"y",
+    z:"z", zee:"z", zed:"z",
+    // NATO alphabet
+    alpha:"a", alfa:"a", bravo:"b", charlie:"c", delta:"d", echo:"e",
+    foxtrot:"f", golf:"g", hotel:"h", india:"i", juliett:"j", juliet:"j",
+    kilo:"k", lima:"l", mike:"m", november:"n", oscar:"o", papa:"p",
+    quebec:"q", romeo:"r", sierra:"s", tango:"t", uniform:"u",
+    victor:"v", whiskey:"w", whisky:"w", xray:"x", "x-ray":"x",
+    yankee:"y", zulu:"z"
+  };
+  var COMMANDS = { submit:1, done:1, finished:1, enter:1, check:1, "that's it":1, "thats it":1 };
+  var IGNORED = { capital:1, uppercase:1, lowercase:1, letter:1, letters:1, spell:1, spelling:1, the:1, word:1, is:1, and:1, then:1, um:1, uh:1 };
+
+  // Parse a speech transcript into spelled letters.
+  // Handles "a b c", "ay bee cee", NATO, "double l", hyphens ("s-e-l-f"),
+  // "hyphen"/"dash" -> "-", "space" -> " ", and voice commands.
+  // Returns { letters, command } where command is "submit"|"clear"|"repeat"|null.
+  function parseSpoken(transcript) {
+    var raw = String(transcript || "").toLowerCase().trim();
+    var command = null;
+    // Whole-utterance commands first
+    var cleaned = raw.replace(/[.!?]+$/g, "").trim();
+    if (COMMANDS[cleaned]) return { letters: "", command: "submit" };
+    if (cleaned === "clear" || cleaned === "start over" || cleaned === "restart" || cleaned === "delete") {
+      return { letters: "", command: "clear" };
+    }
+    if (cleaned === "repeat" || cleaned === "say it again" || cleaned === "hear it again") {
+      return { letters: "", command: "repeat" };
+    }
+    // Trailing command, e.g. "s o r c e r e s s submit"
+    var tokens = raw.replace(/[.,!?;:"]/g, " ").split(/\s+/).filter(Boolean);
+    if (tokens.length > 1 && COMMANDS[tokens[tokens.length - 1]]) {
+      command = "submit";
+      tokens = tokens.slice(0, -1);
+    }
+    var out = "";
+    for (var i = 0; i < tokens.length; i++) {
+      var tok = tokens[i];
+      if (IGNORED[tok]) continue;
+      if (tok === "double" && i + 1 < tokens.length) {
+        var nxt = LETTER_WORDS[tokens[i + 1]] || (tokens[i + 1].length === 1 ? tokens[i + 1] : null);
+        if (nxt) { out += nxt + nxt; i++; continue; }
+      }
+      if (tok === "hyphen" || tok === "dash" || tok === "-") { out += "-"; continue; }
+      if (tok === "space") { out += " "; continue; }
+      if (tok === "apostrophe") { out += "'"; continue; }
+      if (LETTER_WORDS[tok]) { out += LETTER_WORDS[tok]; continue; }
+      // Hyphenated letters: s-e-l-f
+      if (/^[a-z](-[a-z])+$/.test(tok)) { out += tok.replace(/-/g, ""); continue; }
+      // Single character
+      if (/^[a-z]$/.test(tok)) { out += tok; continue; }
+      // Anything else (whole words, filler) is ignored, so saying the
+      // word itself instead of spelling it never counts.
+    }
+    return { letters: out.replace(/\s+/g, " ").trim(), command: command };
+  }
+
+  function normalizeAnswer(s) {
+    return String(s || "").toLowerCase().trim().replace(/\s+/g, " ");
+  }
+  function isCorrect(guess, wordObj) {
+    var g = normalizeAnswer(guess);
+    if (!g) return false;
+    if (g === normalizeAnswer(wordObj.word)) return true;
+    return (wordObj.alt || []).some(function (a) { return g === normalizeAnswer(a); });
+  }
+
+  // ---- Local accounts (localStorage only; NOT secure, browser-local) ----
+  var ACCOUNTS_KEY = "flameBeeAccountsV2";
+  var SESSION_KEY = "flameBeeSessionV2";
+  function loadAccounts(storage) {
+    try { return JSON.parse(storage.getItem(ACCOUNTS_KEY) || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function saveAccounts(storage, accounts) {
+    storage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+  }
+  // Simple salted hash (SHA-256 when available handled by caller; this is
+  // the synchronous fallback). Local-only convenience, not real security.
+  function hashPassword(password, salt) {
+    var str = salt + "::" + password;
+    var h1 = 0x811c9dc5, h2 = 0x01000193;
+    for (var round = 0; round < 64; round++) {
+      for (var i = 0; i < str.length; i++) {
+        h1 ^= str.charCodeAt(i);
+        h1 = Math.imul(h1, 0x01000193) >>> 0;
+        h2 = (Math.imul(h2 ^ h1, 31) + i + round) >>> 0;
+      }
+      str = h1.toString(16) + ":" + h2.toString(16) + ":" + salt;
+    }
+    return h1.toString(16) + "-" + h2.toString(16);
+  }
+  function newAccount(name, password) {
+    var salt = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+    return {
+      name: name, salt: salt, passHash: hashPassword(password, salt),
+      totalScore: 0, totalCorrect: 0, totalAnswered: 0, runs: 0, best: 0,
+      missed: {}, createdAt: new Date().toISOString()
+    };
+  }
+  function createAccount(storage, name, password) {
+    name = String(name || "").trim();
+    if (name.length < 2) return { error: "Username needs at least 2 characters." };
+    if (!password || password.length < 4) return { error: "Password needs at least 4 characters." };
+    var accounts = loadAccounts(storage);
+    var key = name.toLowerCase();
+    if (accounts[key]) return { error: "That username is taken on this browser. Log in instead." };
+    accounts[key] = newAccount(name, password);
+    saveAccounts(storage, accounts);
+    storage.setItem(SESSION_KEY, key);
+    return { account: accounts[key], key: key };
+  }
+  function login(storage, name, password) {
+    var accounts = loadAccounts(storage);
+    var key = String(name || "").trim().toLowerCase();
+    var acct = accounts[key];
+    if (!acct) return { error: "No account with that username on this browser." };
+    if (acct.passHash !== hashPassword(password || "", acct.salt)) {
+      return { error: "Wrong password." };
+    }
+    storage.setItem(SESSION_KEY, key);
+    return { account: acct, key: key };
+  }
+  function currentAccount(storage) {
+    var key = storage.getItem(SESSION_KEY);
+    if (!key) return null;
+    var acct = loadAccounts(storage)[key];
+    return acct ? { account: acct, key: key } : null;
+  }
+  function logout(storage) { storage.removeItem(SESSION_KEY); }
+
+  // Add a finished run: correct count adds to cumulative score; missed
+  // words go into the account dictionary.
+  function recordRun(storage, key, grade, results) {
+    var accounts = loadAccounts(storage);
+    var acct = accounts[key];
+    if (!acct) return null;
+    var correct = results.filter(function (r) { return r.ok; }).length;
+    acct.totalScore += correct;
+    acct.totalCorrect += correct;
+    acct.totalAnswered += results.length;
+    acct.runs += 1;
+    if (correct > acct.best) acct.best = correct;
+    results.forEach(function (r) {
+      if (!r.ok) {
+        var mk = r.word.toLowerCase();
+        var prev = acct.missed[mk];
+        acct.missed[mk] = {
+          word: r.word, pos: r.pos || "", def: r.def || "", grade: grade,
+          count: (prev ? prev.count : 0) + 1, lastGuess: r.guess || "",
+          lastMissedAt: new Date().toISOString()
+        };
+      }
+    });
+    saveAccounts(storage, accounts);
+    return acct;
+  }
+  function removeMissed(storage, key, word) {
+    var accounts = loadAccounts(storage);
+    if (accounts[key]) {
+      delete accounts[key].missed[String(word).toLowerCase()];
+      saveAccounts(storage, accounts);
+    }
+  }
+  function leaderboard(storage) {
+    var accounts = loadAccounts(storage);
+    return Object.keys(accounts).map(function (k) {
+      var a = accounts[k];
+      return {
+        name: a.name, totalScore: a.totalScore, totalCorrect: a.totalCorrect,
+        totalAnswered: a.totalAnswered, runs: a.runs, best: a.best,
+        accuracy: a.totalAnswered ? Math.round(a.totalCorrect / a.totalAnswered * 100) : 0
+      };
+    }).sort(function (x, y) {
+      return y.totalScore - x.totalScore || y.accuracy - x.accuracy || y.best - x.best;
+    });
+  }
+
+  var api = {
+    parseSpoken: parseSpoken, normalizeAnswer: normalizeAnswer, isCorrect: isCorrect,
+    loadAccounts: loadAccounts, saveAccounts: saveAccounts, hashPassword: hashPassword,
+    createAccount: createAccount, login: login, currentAccount: currentAccount,
+    logout: logout, recordRun: recordRun, removeMissed: removeMissed,
+    leaderboard: leaderboard, ACCOUNTS_KEY: ACCOUNTS_KEY, SESSION_KEY: SESSION_KEY
+  };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.BeeLogic = api;
+})(typeof window !== "undefined" ? window : globalThis);
