@@ -115,6 +115,16 @@ tr.me{font-weight:900;background:#fff0bd}
 .dictword .w{font-family:"Space Grotesk",Archivo,sans-serif;font-size:24px;font-weight:700}
 .dictword .pos{font-size:12px;padding:3px 11px;margin-left:8px;vertical-align:3px;box-shadow:none}
 .countpill{background:var(--coral);color:#fff;border:2px solid var(--ink);border-radius:999px;padding:2px 11px;font-size:13px;font-weight:900;margin-left:8px;vertical-align:3px}
+.wordlist{list-style:none;padding:0;margin:16px 0 4px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.wordrow{display:flex;align-items:center;gap:12px;background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:10px 12px;box-shadow:3px 3px 0 var(--ink)}
+.wordrow .num{font-family:"Space Grotesk",Archivo,sans-serif;font-weight:700;color:var(--muted);min-width:30px;text-align:right}
+.wordrow .w{flex:1;font-family:"Space Grotesk",Archivo,sans-serif;font-size:20px;font-weight:700;word-break:break-word}
+.playbtn{flex:0 0 auto;width:48px;height:48px;border-radius:14px;border:2.5px solid var(--ink);background:var(--yellow);font-size:21px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:.14s}
+.playbtn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.playbtn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.playbtn.playing{background:var(--teal)}
+.playbtn:focus-visible{outline:3px solid var(--violet);outline-offset:3px}
+@media(max-width:680px){.wordlist{grid-template-columns:1fr}}
 .resulttitle{text-align:center;font-family:"Space Grotesk",Archivo,sans-serif;font-size:clamp(36px,6.5vw,56px);font-weight:700;letter-spacing:-.04em;line-height:1.05;margin:8px 0 4px}
 .center{text-align:center}
 canvas{position:fixed;inset:0;pointer-events:none;z-index:50}
@@ -152,6 +162,7 @@ kbd{background:#fff;border:2px solid var(--ink);border-bottom-width:4px;border-r
   <label for="password">Password</label>
   <input id="password" type="password" placeholder="Pick a password" autocomplete="current-password">
   <button class="btn" id="authBtn">Create account &amp; play ▶</button>
+  <button class="btn ghost" id="openWordList">📚 Browse word lists — no account needed</button>
   <div class="err" id="authErr"></div>
   <p class="note">Accounts live only in this browser (local storage) — use the same username + password here to keep your score.</p>
 </section>
@@ -168,6 +179,7 @@ kbd{background:#fff;border:2px solid var(--ink);border-bottom-width:4px;border-r
   <button class="btn" id="begin">▶ Start spelling</button>
   <div class="rowbtns">
     <button class="btn ghost" id="openDict">📖 My wrong-words dictionary <span id="dictCount"></span></button>
+    <button class="btn ghost" id="openWordListHome">📚 Browse word lists</button>
   </div>
   <div id="boardHome"></div>
 </section>
@@ -179,6 +191,17 @@ kbd{background:#fff;border:2px solid var(--ink);border-bottom-width:4px;border-r
   <p class="small">Every word you miss lands here with its meaning. Practice them — spell one right in practice and it leaves the dictionary. Practice doesn’t change your score.</p>
   <div id="dictList"></div>
   <button class="btn" id="practiceMissed">▶ Practice these words</button>
+</section>
+
+<!-- WORD LIST (no account needed) -->
+<section id="wordlist" class="card hide">
+  <div class="topbar"><h2>📚 Word lists</h2>
+  <button class="linkbtn" id="wordListBack">← Back</button></div>
+  <p class="small">Pick a grade to see every word in it. Press ▶ next to a word to hear how it’s pronounced. No account needed.</p>
+  <label>Choose your grade</label>
+  <div class="grades" id="listGrades"></div>
+  <p class="small" id="listStatus" style="margin-top:16px"></p>
+  <ol class="wordlist" id="listWords"></ol>
 </section>
 
 <!-- QUIZ -->
@@ -203,9 +226,9 @@ kbd{background:#fff;border:2px solid var(--ink);border-bottom-width:4px;border-r
 </section>
 
 <section id="done" class="card hide"></section>
-<p class="note">Flame Spelling Bee · version 20261229e</p>
+<p class="note">Flame Spelling Bee · version 20261229f</p>
 </div>
-<script src="logic.js?v=20261229e" defer></script>
-<script src="words.js?v=20261229e" defer></script>
-<script src="app.js?v=20261229e" defer></script>
+<script src="logic.js?v=20261229f" defer></script>
+<script src="words.js?v=20261229f" defer></script>
+<script src="app.js?v=20261229f" defer></script>
 </body></html>

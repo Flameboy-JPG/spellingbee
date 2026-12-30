@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const L = window.BeeLogic;
 const GRADES = [["grade6","6th","Grade"],["grade7","7th","Grade"],["grade8a","8th","Grade A"],["grade8b","8th","Grade B"]];
-const V = "?v=20261229e";
+const V = "?v=20261229f";
 const AUDIO_FILE = { grade6:"audio-grade6.js"+V, grade7:"audio-grade7.js"+V, grade8a:"audio-grade8a.js"+V, grade8b:"audio-grade8b.js"+V };
 // store can throw (blocked cookies / some webviews) — that used to
 // kill every button. Fall back to in-memory storage so the app still runs.
@@ -58,7 +58,7 @@ $("username").addEventListener("keydown", e => { if (e.key === "Enter") $("passw
 $("logout").onclick = () => { L.logout(store); me = null; show("auth"); $("username").focus(); };
 
 function show(id) {
-  ["auth","home","dict","quiz","done"].forEach(s => $(s).classList.toggle("hide", s !== id));
+  ["auth","home","dict","wordlist","quiz","done"].forEach(s => $(s).classList.toggle("hide", s !== id));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function refreshMe() { const cur = L.currentAccount(store); if (cur) me = cur; }
@@ -68,7 +68,7 @@ GRADES.forEach(([k, big, small]) => {
   const b = document.createElement("button");
   b.className = "grade" + (k === grade ? " sel" : "");
   b.innerHTML = `<span class="big">${big}</span><span class="small">${small} · 50 words</span>`;
-  b.onclick = () => { grade = k; document.querySelectorAll(".grade").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); loadAudioFor(k); };
+  b.onclick = () => { grade = k; document.querySelectorAll("#grades .grade").forEach(x => x.classList.remove("sel")); b.classList.add("sel"); loadAudioFor(k); };
   $("grades").appendChild(b);
 });
 function boardHTML() {
@@ -112,6 +112,45 @@ $("openDict").onclick = () => {
   show("dict");
 };
 $("dictBack").onclick = showHome;
+
+/* ---------- Word list (no account needed) ---------- */
+let listGrade = "grade6", listReturn = "auth", playingBtn = null;
+GRADES.forEach(([k, big, small]) => {
+  const b = document.createElement("button");
+  b.className = "grade" + (k === listGrade ? " sel" : "");
+  b.innerHTML = `<span class="big">${big}</span><span class="small">${small} · 50 words</span>`;
+  b.onclick = () => { listGrade = k;
+    document.querySelectorAll("#listGrades .grade").forEach(x => x.classList.remove("sel"));
+    b.classList.add("sel"); renderWordList(); };
+  $("listGrades").appendChild(b);
+});
+async function renderWordList() {
+  const g = listGrade, words = WORDS[g] || [];
+  $("listStatus").textContent = `Loading ${label(g)} recordings… 🎧`;
+  $("listWords").innerHTML = words.map((w, i) =>
+    `<li class="wordrow"><span class="num">${i + 1}</span><span class="w">${esc(w.word)}</span>` +
+    `<button class="playbtn" data-i="${i}" title="Hear ${esc(w.word)}" aria-label="Hear ${esc(w.word)}">▶</button></li>`).join("");
+  await loadAudioFor(g); // lazy-load only this grade's recordings
+  if (g === listGrade) $("listStatus").textContent = `${label(g)} · ${words.length} words`;
+}
+function stopPlayingBtn() { if (playingBtn) { playingBtn.classList.remove("playing"); playingBtn.textContent = "▶"; playingBtn = null; } }
+$("listWords").addEventListener("click", e => {
+  const btn = e.target.closest(".playbtn"); if (!btn) return;
+  const w = (WORDS[listGrade] || [])[Number(btn.dataset.i)]; if (!w) return;
+  audio.pause(); stopPlayingBtn();
+  playingBtn = btn; btn.classList.add("playing"); btn.textContent = "🔊";
+  audio.onended = stopPlayingBtn;
+  audio.src = (window.AUDIO_DATA && window.AUDIO_DATA[w.audio]) || w.audio;
+  audio.currentTime = 0;
+  audio.play().catch(() => { stopPlayingBtn();
+    try { const u = new SpeechSynthesisUtterance(w.word); u.lang = "en-US"; u.rate = .85;
+      speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (err) {} });
+});
+function openWordList(from) { listReturn = from; show("wordlist"); renderWordList(); }
+$("openWordList").onclick = () => openWordList("auth");
+$("openWordListHome").onclick = () => openWordList("home");
+$("wordListBack").onclick = () => { audio.pause(); stopPlayingBtn();
+  if (listReturn === "home" && me) showHome(); else show("auth"); };
 
 /* ---------- Quiz (typing) ---------- */
 function startRun(words, isPractice) {
