@@ -20,7 +20,7 @@ const LABELS = { grade8a: "8th Grade", grade8b: "8th Grade",
   one: "One Bee", two: "Two Bee", three: "Three Bee" };
 ORD.forEach((o, i) => { LABELS["grade" + (i + 1)] = o + " Grade"; });
 QUARTER_OPTS.forEach(([k, big]) => { LABELS[k] = "8th Grade · " + big; });
-const V = "?v=20261230f";
+const V = "?v=20261230g";
 const AUDIO_FILE = {};
 ["grade1", "grade2", "grade3", "grade4", "grade5", "grade6", "grade7", "grade8a", "grade8b"]
   .forEach(g => { AUDIO_FILE[g] = "audio-" + g + ".js" + V; });
@@ -349,7 +349,9 @@ $("clearBtn").onclick = () => { $("answer").value = ""; $("heard").textContent =
 function startRun(words, isPractice, runInfo) {
   practiceMode = isPractice;
   run = runInfo;
-  queue = shuffle(words); idx = 0; results = [];
+  // Bee practice follows the exact school-list order; other runs shuffle.
+  queue = runInfo.kind === "bee" ? [...words] : shuffle(words);
+  idx = 0; results = [];
   show("quiz");
   $("who").textContent = "🐝 " + me.account.name + " · " + run.label;
   setAnswerMode(answerMode);
