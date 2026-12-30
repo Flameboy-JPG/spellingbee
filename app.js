@@ -15,7 +15,7 @@ const BEE_OPTS = [
 const LABELS = { grade8a: "8th Grade", grade8b: "8th Grade",
   one: "One Bee", two: "Two Bee", three: "Three Bee" };
 ORD.forEach((o, i) => { LABELS["grade" + (i + 1)] = o + " Grade"; });
-const V = "?v=20261230b";
+const V = "?v=20261230c";
 const AUDIO_FILE = {};
 ["grade1", "grade2", "grade3", "grade4", "grade5", "grade6", "grade7", "grade8a", "grade8b"]
   .forEach(g => { AUDIO_FILE[g] = "audio-" + g + ".js" + V; });
@@ -208,9 +208,9 @@ async function renderWordList() {
   $("listStatus").textContent = `${label(key)} · ${words.length} words · loading recordings… 🎧`;
   $("listWords").innerHTML = words.map((w, i) =>
     `<li class="wordrow"><div class="rowline">` +
-    `<button class="playbtn" data-i="${i}" title="Hear this word" aria-label="Hear ${esc(w.word)}">▶</button>` +
+    `<button class="expandbtn" data-i="${i}" aria-expanded="false" title="Show meaning" aria-label="Show meaning of ${esc(w.word)}"><svg class="chev" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 9 12 16 19 9"/></svg></button>` +
     `<span class="num">${i + 1}</span><span class="w">${esc(w.word)}</span>` +
-    `<button class="expandbtn" data-i="${i}" aria-expanded="false" title="Show meaning" aria-label="Show meaning of ${esc(w.word)}">Meaning<span class="chev">⌄</span></button></div>` +
+    `<button class="playbtn" data-i="${i}" title="Hear this word" aria-label="Hear ${esc(w.word)}">▶</button></div>` +
     `<div class="worddetail" id="detail-${i}"><span class="pos">${esc(w.pos)}</span>` +
     `<div style="margin-top:10px">${esc(w.def)}</div>` +
     `<div class="sentence">${esc(L.sentenceFor(w)).replace("____", '<span class="blank">____</span>')}</div></div></li>`).join("");

@@ -156,7 +156,7 @@ tr.me{font-weight:900;background:rgba(255,217,77,.16)}
 .dictword .w{font-family:"Space Grotesk",Archivo,sans-serif;font-size:24px;font-weight:700}
 .dictword .pos{font-size:12px;padding:3px 11px;margin-left:8px;vertical-align:3px}
 .countpill{background:var(--pink);color:#fff;border-radius:999px;padding:2px 11px;font-size:13px;font-weight:900;margin-left:8px;vertical-align:3px}
-/* word list rows: play left, word, expand right */
+/* word list rows: expand arrow left, word, play right */
 .wordlist{list-style:none;padding:0;margin:16px 0 4px;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start}
 .wordrow{background:rgba(5,8,31,.55);border:2px solid var(--line);border-radius:16px;padding:10px 12px}
 .wordrow .rowline{display:flex;align-items:center;gap:12px}
@@ -167,16 +167,12 @@ tr.me{font-weight:900;background:rgba(255,217,77,.16)}
 .playbtn:hover{background:rgba(255,217,77,.35)}
 .playbtn.playing{background:var(--cyan);border-color:var(--cyan);color:#04122e}
 .gobtn{background:linear-gradient(92deg,#0fd68f,var(--cyan));color:#04122e;font-size:22px}
-.expandbtn{width:auto;height:48px;border-radius:999px;padding:0 16px 0 18px;display:inline-flex;align-items:center;gap:8px;
- border:2.5px solid var(--cyan);background:linear-gradient(160deg,rgba(55,224,255,.22),rgba(139,123,255,.22));
- color:var(--ink);font:inherit;font-size:14px;font-weight:900;letter-spacing:.04em;
- box-shadow:0 6px 18px rgba(55,224,255,.18)}
-.expandbtn .chev{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;
- background:var(--cyan);color:#04122e;font-size:15px;line-height:1;transition:transform .25s}
-.expandbtn:hover{border-color:var(--yellow);box-shadow:0 8px 22px rgba(255,217,77,.25);transform:translateY(-1px)}
-.expandbtn:active{transform:translateY(1px)}
-.expandbtn[aria-expanded="true"]{background:linear-gradient(160deg,rgba(255,217,77,.32),rgba(255,122,217,.26));border-color:var(--yellow)}
-.expandbtn[aria-expanded="true"] .chev{transform:rotate(180deg);background:var(--yellow)}
+.expandbtn{display:inline-grid;place-items:center;padding:0;
+ border:2.5px solid var(--cyan);background:rgba(55,224,255,.16);color:var(--cyan)}
+.expandbtn .chev{display:block;transition:transform .25s}
+.expandbtn:hover{background:rgba(55,224,255,.32)}
+.expandbtn[aria-expanded="true"]{background:var(--cyan);color:#04122e}
+.expandbtn[aria-expanded="true"] .chev{transform:rotate(180deg)}
 .wordrow.open{border-color:var(--yellow);box-shadow:0 0 0 3px rgba(255,217,77,.18),0 14px 30px rgba(0,0,0,.35)}
 .worddetail{display:none;margin-top:12px;padding-top:12px;border-top:1.5px dashed var(--line);line-height:1.6}
 .worddetail.open{display:block;animation:pop .25s}
@@ -314,7 +310,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
   </div>
   <!-- Step 3: the words -->
   <div id="listStep3" class="hide">
-    <p class="small">Press ▶ on the left to hear a word, and <b>Meaning</b> on the right to expand its definition.</p>
+    <p class="small">Press the arrow on the left to expand a word’s definition, and ▶ on the right to hear it.</p>
     <p class="small" id="listStatus" style="margin-top:16px"></p>
     <ol class="wordlist" id="listWords"></ol>
     <button class="btn hide" id="moveOn"></button>
@@ -353,9 +349,9 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 </section>
 
 <section id="done" class="card hide"></section>
-<p class="note">Spelling Bee Practice · version 20261230b</p>
+<p class="note">Spelling Bee Practice · version 20261230c</p>
 </div>
-<script src="logic.js?v=20261230b" defer></script>
-<script src="words.js?v=20261230b" defer></script>
-<script src="app.js?v=20261230b" defer></script>
+<script src="logic.js?v=20261230c" defer></script>
+<script src="words.js?v=20261230c" defer></script>
+<script src="app.js?v=20261230c" defer></script>
 </body></html>
