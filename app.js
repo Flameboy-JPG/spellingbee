@@ -6,7 +6,9 @@ const SETS = L.buildSets(WORDS);
    Three Bee=7+8 — 150 words each, 450 total. */
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
 const GRADE_OPTS = ORD.map((o, i) =>
-  ["grade" + (i + 1), o, "Grade · " + (i === 7 ? 100 : 50) + " words"]);
+  ["grade" + (i + 1), o, i === 7 ? "Grade · 100 words · by quarter" : "Grade · 50 words"]);
+const QUARTER_OPTS = ORD.slice(0, 4).map((o, i) =>
+  ["grade8q" + (i + 1), o + " Quarter", "25 words"]);
 const BEE_OPTS = [
   ["one", "🐝 One Bee", "1st + 2nd + 3rd · 150 words"],
   ["two", "🐝 Two Bee", "4th + 5th + 6th · 150 words"],
@@ -15,7 +17,8 @@ const BEE_OPTS = [
 const LABELS = { grade8a: "8th Grade", grade8b: "8th Grade",
   one: "One Bee", two: "Two Bee", three: "Three Bee" };
 ORD.forEach((o, i) => { LABELS["grade" + (i + 1)] = o + " Grade"; });
-const V = "?v=20261230d";
+QUARTER_OPTS.forEach(([k, big]) => { LABELS[k] = "8th Grade · " + big; });
+const V = "?v=20261230e";
 const AUDIO_FILE = {};
 ["grade1", "grade2", "grade3", "grade4", "grade5", "grade6", "grade7", "grade8a", "grade8b"]
   .forEach(g => { AUDIO_FILE[g] = "audio-" + g + ".js" + V; });
@@ -29,6 +32,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 let me = null;                       // {account,key}
 let practiceModeKind = "bee";        // "bee" | "grade"
 let pick = "one";                    // one|two|three|grade1..grade8
+let quarterPick = "grade8q1";        // 8th grade practice quarter
 let run = null;                      // {kind,key,label,showClue}
 let queue = [], idx = 0, results = [], wordStart = 0, locked = false, practiceMode = false;
 let advanceTimer = null;
@@ -105,6 +109,8 @@ $("username").addEventListener("keydown", e => { if (e.key === "Enter") $("passw
 $("logout").onclick = () => { L.logout(store); me = null; show("landing"); };
 
 /* ---------- Practice hub: by Bee / by Grade ---------- */
+const practiceKey = () =>
+  practiceModeKind === "grade" && pick === "grade8" ? quarterPick : pick;
 function renderPickTiles() {
   const opts = practiceModeKind === "bee" ? BEE_OPTS : GRADE_OPTS;
   if (!opts.some(o => o[0] === pick)) pick = opts[0][0];
@@ -118,7 +124,22 @@ function renderPickTiles() {
     const b = document.createElement("button");
     b.className = "tile" + (k === pick ? " sel" : "");
     b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
-    b.onclick = () => { pick = k; renderPickTiles(); loadAudioFor(k); };
+    b.onclick = () => { pick = k; renderPickTiles(); loadAudioFor(practiceKey()); };
+    box.appendChild(b);
+  });
+  renderQuarterTiles();
+}
+function renderQuarterTiles() {
+  const showQ = practiceModeKind === "grade" && pick === "grade8";
+  $("quarterWrap").classList.toggle("hide", !showQ);
+  if (!showQ) return;
+  const box = $("quarterTiles");
+  box.innerHTML = "";
+  QUARTER_OPTS.forEach(([k, big, small]) => {
+    const b = document.createElement("button");
+    b.className = "tile" + (k === quarterPick ? " sel" : "");
+    b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
+    b.onclick = () => { quarterPick = k; renderQuarterTiles(); loadAudioFor(k); };
     box.appendChild(b);
   });
 }
@@ -154,7 +175,7 @@ function showHome() {
   $("boardHome").innerHTML = boardHTML();
   renderPickTiles();
   show("home");
-  loadAudioFor(pick); // warm only the selected set's recordings
+  loadAudioFor(practiceKey()); // warm only the selected set's recordings
 }
 $("openDict").onclick = () => {
   const list = missedList();
@@ -169,9 +190,23 @@ $("openDict").onclick = () => {
 $("dictBack").onclick = showHome;
 
 /* ---------- Word List: Bees or Grades, no account ---------- */
-let listKind = "bee", listPick = "one", listReturn = "landing", playingBtn = null;
+let listKind = "bee", listPick = "one", listQuarter = "grade8q1", listReturn = "landing", playingBtn = null;
+const listKey = () =>
+  listKind === "grade" && listPick === "grade8" ? listQuarter : listPick;
 function listWords() {
-  return listKind === "bee" ? SETS.bees[listPick] : SETS.grades[listPick];
+  if (listKind === "bee") return SETS.bees[listPick];
+  return listPick === "grade8" ? SETS.quarters[listQuarter] : SETS.grades[listPick];
+}
+function renderListQuarterTiles() {
+  const box = $("listQuarterTiles");
+  box.innerHTML = "";
+  QUARTER_OPTS.forEach(([k, big, small]) => {
+    const b = document.createElement("button");
+    b.className = "tile" + (k === listQuarter ? " sel" : "");
+    b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
+    b.onclick = () => { listQuarter = k; renderListQuarterTiles(); };
+    box.appendChild(b);
+  });
 }
 function renderListTiles() {
   const opts = listKind === "bee" ? BEE_OPTS : GRADE_OPTS;
@@ -196,15 +231,22 @@ $("listModeGrade").onclick = () => { listKind = "grade"; renderListTiles(); };
    Nothing (options or words) is shown before its Go. */
 function listStep(n) {
   [1, 2, 3].forEach(i => $("listStep" + i).classList.toggle("hide", i !== n));
-  if (n < 3) { $("listWords").innerHTML = ""; $("listStatus").textContent = ""; }
+  $("listStepQuarter").classList.toggle("hide", n !== "quarter");
+  if (n !== 3) { $("listWords").innerHTML = ""; $("listStatus").textContent = ""; }
 }
 $("listGo1").onclick = () => { renderListTiles(); listStep(2); };
 $("listBack1").onclick = () => listStep(1);
-$("listGo2").onclick = () => { listStep(3); renderWordList(); };
+$("listGo2").onclick = () => {
+  if (listKind === "grade" && listPick === "grade8") {
+    renderListQuarterTiles(); listStep("quarter");
+  } else { listStep(3); renderWordList(); }
+};
+$("listQuarterBack").onclick = () => listStep(2);
+$("listQuarterGo").onclick = () => { listStep(3); renderWordList(); };
 $("listRestart").onclick = () => { audio.pause(); stopPlayingBtn(); listStep(1); };
 
 async function renderWordList() {
-  const key = listPick, words = listWords() || [];
+  const key = listKey(), words = listWords() || [];
   $("listStatus").textContent = `${label(key)} · ${words.length} words · loading recordings… 🎧`;
   $("listWords").innerHTML = words.map((w, i) =>
     `<li class="wordrow"><div class="rowline">` +
@@ -214,17 +256,26 @@ async function renderWordList() {
     `<div class="worddetail" id="detail-${i}"><span class="pos">${esc(w.pos)}</span>` +
     `<div style="margin-top:10px">${esc(w.def)}</div>` +
     `<div class="sentence">${esc(L.sentenceFor(w)).replace("____", '<span class="blank">____</span>')}</div></div></li>`).join("");
-  // Move-on button at the end of a grade list
-  const gn = /^grade([1-7])$/.exec(key);
-  const nextGrade = gn ? ["grade" + (+gn[1] + 1), ORD[+gn[1]]] : null;
+  // Move-on button: next grade, or next 8th-grade quarter (none after 4th)
   const move = $("moveOn");
-  if (listKind === "grade" && nextGrade) {
+  const qn = /^grade8q([1-3])$/.exec(key);
+  const gn = /^grade([1-7])$/.exec(key);
+  if (listKind === "grade" && qn) {
+    move.textContent = `Move on to ${ORD[+qn[1]]} quarter →`;
+    move.classList.remove("hide");
+    move.onclick = () => { listQuarter = "grade8q" + (+qn[1] + 1); renderWordList(); };
+  } else if (listKind === "grade" && gn) {
+    const nextGrade = ["grade" + (+gn[1] + 1), ORD[+gn[1]]];
     move.textContent = `Move on to ${nextGrade[1]} grade →`;
     move.classList.remove("hide");
-    move.onclick = () => { listPick = nextGrade[0]; renderListTiles(); renderWordList(); };
+    move.onclick = () => {
+      listPick = nextGrade[0]; renderListTiles();
+      if (listPick === "grade8") { renderListQuarterTiles(); listStep("quarter"); }
+      else renderWordList();
+    };
   } else move.classList.add("hide");
   await loadAudioFor(key); // lazy-load only this set's recordings
-  if (key === listPick) $("listStatus").textContent = `${label(key)} · ${words.length} words`;
+  if (key === listKey()) $("listStatus").textContent = `${label(key)} · ${words.length} words`;
 }
 function stopPlayingBtn() { if (playingBtn) { playingBtn.classList.remove("playing"); playingBtn.textContent = "▶"; playingBtn = null; } }
 $("listWords").addEventListener("click", async e => {
@@ -237,7 +288,7 @@ $("listWords").addEventListener("click", async e => {
   }
   if (!play) return;
   const w = (listWords() || [])[Number(play.dataset.i)]; if (!w) return;
-  await loadAudioFor(listPick);
+  await loadAudioFor(listKey());
   stopPlayingBtn();
   playingBtn = play; play.classList.add("playing"); play.textContent = "🔊";
   playWord(w, stopPlayingBtn);
@@ -329,11 +380,13 @@ function startRun(words, isPractice, runInfo) {
 }
 $("begin").onclick = async () => {
   const btn = $("begin"); btn.disabled = true; btn.textContent = "Loading recordings… 🎧";
-  await loadAudioFor(pick);
+  const key = practiceKey();
+  await loadAudioFor(key);
   btn.disabled = false; btn.textContent = "▶ Start spelling";
-  const words = practiceModeKind === "bee" ? SETS.bees[pick] : SETS.grades[pick];
+  const words = practiceModeKind === "bee" ? SETS.bees[pick]
+    : pick === "grade8" ? SETS.quarters[quarterPick] : SETS.grades[pick];
   startRun(words, false, {
-    kind: practiceModeKind, key: pick, label: label(pick),
+    kind: practiceModeKind, key, label: label(key),
     showClue: practiceModeKind === "grade"   // bee practice: no definition/POS
   });
 };

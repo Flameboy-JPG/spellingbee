@@ -214,7 +214,7 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
     <text x="94" y="34" font-size="17">✦</text><text x="8" y="62" font-size="13" fill="#ffd94d">✦</text>
   </svg>
   <div>
-    <span class="kicker">🚀 Space spelling mission</span>
+    <span class="kicker">🐝 Scripps National Spelling Bee</span>
     <h1>Spelling Bee<br>Practice</h1>
     <p class="sub">Hear the word. <b>Type it or say it.</b> Climb the leaderboard.</p>
   </div>
@@ -268,6 +268,10 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
   </div>
   <label id="pickLabel">Choose your bee</label>
   <div class="tiles" id="pickTiles"></div>
+  <div id="quarterWrap" class="hide">
+    <label>Choose a quarter</label>
+    <div class="tiles four" id="quarterTiles"></div>
+  </div>
   <button class="btn" id="begin">▶ Start spelling</button>
   <div class="rowbtns">
     <button class="btn ghost" id="openDict">📖 My wrong words <span id="dictCount"></span></button>
@@ -306,6 +310,15 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
     <div class="rowbtns">
       <button class="btn ghost" id="listBack1">← Back</button>
       <button class="btn gobtn grow" id="listGo2">Go →</button>
+    </div>
+  </div>
+  <!-- 8th grade only: choose a quarter, then Go -->
+  <div id="listStepQuarter" class="hide">
+    <label>Step 3 · Choose a quarter</label>
+    <div class="tiles four" id="listQuarterTiles"></div>
+    <div class="rowbtns">
+      <button class="btn ghost" id="listQuarterBack">← Back</button>
+      <button class="btn gobtn grow" id="listQuarterGo">Go →</button>
     </div>
   </div>
   <!-- Step 3: the words -->
@@ -349,9 +362,9 @@ button:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}
 </section>
 
 <section id="done" class="card hide"></section>
-<p class="note">Spelling Bee Practice · version 20261230d</p>
+<p class="note">Flamev1.0</p>
 </div>
-<script src="logic.js?v=20261230d" defer></script>
-<script src="words.js?v=20261230d" defer></script>
-<script src="app.js?v=20261230d" defer></script>
+<script src="logic.js?v=20261230e" defer></script>
+<script src="words.js?v=20261230e" defer></script>
+<script src="app.js?v=20261230e" defer></script>
 </body></html>

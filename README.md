@@ -8,7 +8,8 @@ All 450 words: grades 1–7 (50 each) + 8th grade (100).
 - **Practice by Bee** — One Bee (1st+2nd+3rd), Two Bee (4th+5th+6th), or
   Three Bee (7th+8th); 150 words each, no definitions shown, just listen and spell
 - **Practice by Grade** — 1st through 8th, with part of speech + definition
-  shown; the word is never shown before you answer
+  shown; the word is never shown before you answer. 8th grade only: pick a
+  quarter (1st/2nd/3rd/4th, 25 words each)
 - Answer by **typing** or **saying it** (mic, Chrome/Edge): spell letter by
   letter, say "submit" / "clear" / "repeat"; say "capital" before a letter
   for capitalized words
@@ -20,6 +21,10 @@ All 450 words: grades 1–7 (50 each) + 8th grade (100).
 
 ## Word List (no account needed)
 - Browse by **Bees** or **Grades**, then pick a bee/grade to see every word
-- ▶ on the left plays the pronunciation; ⌄ on the right expands the
-  definition, part of speech, and an example sentence with a blank
-- Grade lists end with a "Move on to __ grade" button (none after 8th)
+- Bold arrow on the left expands the
+  definition, part of speech, and an example sentence with a blank;
+  ▶ on the right plays the pronunciation
+- 8th grade list asks for a quarter first (25 words each)
+- Grade lists end with a "Move on to __ grade" button; 8th quarters move to
+  the next quarter (none after 4th quarter)
+- Version: Flamev1.0

@@ -122,8 +122,14 @@
     var g = {};
     for (var i = 1; i <= 7; i++) g["grade" + i] = tag(WORDS["grade" + i], "grade" + i);
     g.grade8 = tag(WORDS.grade8a, "grade8a").concat(tag(WORDS.grade8b, "grade8b"));
+    // 8th grade only: quarters of 25 in list order.
+    var quarters = {};
+    for (var q = 1; q <= 4; q++) {
+      quarters["grade8q" + q] = g.grade8.slice((q - 1) * 25, q * 25);
+    }
     return {
       grades: g,
+      quarters: quarters,
       bees: {
         one: g.grade1.concat(g.grade2, g.grade3),
         two: g.grade4.concat(g.grade5, g.grade6),
@@ -133,6 +139,8 @@
         grade1: ["grade1"], grade2: ["grade2"], grade3: ["grade3"],
         grade4: ["grade4"], grade5: ["grade5"], grade6: ["grade6"],
         grade7: ["grade7"], grade8: ["grade8a", "grade8b"],
+        grade8q1: ["grade8a"], grade8q2: ["grade8a"],
+        grade8q3: ["grade8b"], grade8q4: ["grade8b"],
         one: ["grade1", "grade2", "grade3"],
         two: ["grade4", "grade5", "grade6"],
         three: ["grade7", "grade8a", "grade8b"]
