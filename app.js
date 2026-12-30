@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const L = window.BeeLogic;
 const GRADES = [["grade6","6th","Grade"],["grade7","7th","Grade"],["grade8a","8th","Grade A"],["grade8b","8th","Grade B"]];
-const V = "?v=20261229d";
+const V = "?v=20261229e";
 const AUDIO_FILE = { grade6:"audio-grade6.js"+V, grade7:"audio-grade7.js"+V, grade8a:"audio-grade8a.js"+V, grade8b:"audio-grade8b.js"+V };
 // store can throw (blocked cookies / some webviews) — that used to
 // kill every button. Fall back to in-memory storage so the app still runs.
@@ -14,7 +14,7 @@ const shuffle = a => { a=[...a]; for (let i=a.length-1;i>0;i--){const j=Math.flo
 
 let grade = "grade6", me = null;               // {account,key}
 let queue = [], idx = 0, results = [], wordStart = 0, locked = false, practiceMode = false;
-let streak = 0, liveCorrect = 0, advanceTimer = null;
+let advanceTimer = null;
 let audio = new Audio();
 const loadedAudio = new Set();
 function loadAudioFor(g) {
@@ -116,7 +116,7 @@ $("dictBack").onclick = showHome;
 /* ---------- Quiz (typing) ---------- */
 function startRun(words, isPractice) {
   practiceMode = isPractice;
-  queue = shuffle(words); idx = 0; results = []; streak = 0; liveCorrect = 0;
+  queue = shuffle(words); idx = 0; results = [];
   show("quiz");
   $("who").textContent = "🐝 " + me.account.name + " · " + (isPractice ? "Dictionary practice" : label(grade));
   showWord();
@@ -137,26 +137,16 @@ $("practiceMissed").onclick = async () => {
 };
 $("quitBtn").onclick = () => { clearTimeout(advanceTimer); audio.pause(); showHome(); };
 
-function renderTiles() {
-  const v = $("answer").value;
-  $("tiles").innerHTML = v
-    ? [...v].map(ch => ch === " " ? '<span class="tile space">␣</span>' : `<span class="tile">${esc(ch)}</span>`).join("")
-    : '<span class="typehint">✏️ start typing your spelling…</span>';
-}
 function showWord() {
   locked = false;
   const w = queue[idx];
   $("prog").textContent = `Word ${idx+1} / ${queue.length}`;
   $("fill").style.width = (idx / queue.length * 100) + "%";
-  $("streak").textContent = streak;
-  $("liveScore").textContent = liveCorrect;
   $("pos").textContent = w.pos; $("def").textContent = w.def;
-  $("capHint").classList.toggle("hide", !L.hasCapital(w.word));
   $("feedback").innerHTML = ""; $("feedback").className = "feedback";
   const ans = $("answer");
   ans.value = ""; ans.disabled = false; ans.className = "";
   $("submitBtn").disabled = false; $("submitBtn").textContent = "Submit spelling ✓";
-  renderTiles();
   wordStart = performance.now();
   ans.focus();
   play();
@@ -172,7 +162,6 @@ function play() {
   });
 }
 $("spk").onclick = () => { play(); $("answer").focus(); };
-$("answer").addEventListener("input", renderTiles);
 $("answer").addEventListener("keydown", e => { if (e.key === "Enter") submitSpelling(); });
 $("submitBtn").onclick = () => submitSpelling();
 
@@ -190,24 +179,18 @@ function submitSpelling() {
   const ok = L.isCorrect(guess, w);
   results.push({ word: w.word, pos: w.pos, def: w.def, guess, ok, secs });
   if (practiceMode && ok) L.removeMissed(store, me.key, w.word);
-  streak = ok ? streak + 1 : 0;
-  if (ok) liveCorrect++;
-  $("streak").textContent = streak;
-  $("liveScore").textContent = liveCorrect;
   $("fill").style.width = ((idx + 1) / queue.length * 100) + "%";
   const fb = $("feedback"), card = $("quiz"), ans = $("answer");
   ans.disabled = true;
   ans.className = ok ? "right" : "wrong";
   $("submitBtn").textContent = idx + 1 < queue.length ? "Next word →" : "See results →";
   if (ok) {
-    fb.innerHTML = `<span class="pill">✅ Correct!${streak >= 3 ? ` 🔥 ${streak} in a row!` : ""}</span>`;
+    fb.innerHTML = `<span class="pill">✅ Correct!</span>`;
     fb.className = "feedback good";
     card.classList.remove("bounce"); void card.offsetWidth; card.classList.add("bounce");
     advanceTimer = setTimeout(next, 1050);
   } else {
-    fb.innerHTML = L.caseOnlyWrong(guess, w)
-      ? `<span class="pill">⚠️ So close — capitalization! It’s <b>${esc(w.word)}</b> with a capital letter.</span>`
-      : `<span class="pill">❌ Not quite — the correct spelling is <b>${esc(w.word)}</b></span>`;
+    fb.innerHTML = `<span class="pill">❌ Not quite — the correct spelling is <b>${esc(w.word)}</b></span>`;
     fb.className = "feedback bad";
     card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
     advanceTimer = setTimeout(next, 3200);
@@ -253,7 +236,7 @@ function finish() {
 function confetti() {
   const c = $("confetti"), x = c.getContext("2d");
   c.width = innerWidth; c.height = innerHeight;
-  const cols = ["#fbbf24","#f97316","#ef4444","#fde68a","#fff"];
+  const cols = ["#ff5d47","#00b8a9","#6c5ce7","#ffc531","#ff8fab"];
   const ps = Array.from({length:190}, () => ({x:Math.random()*c.width,y:-20-Math.random()*c.height*.5,
     w:6+Math.random()*8,h:8+Math.random()*10,vy:2+Math.random()*4,vx:-2+Math.random()*4,
     r:Math.random()*Math.PI,vr:-.1+Math.random()*.2,col:cols[Math.floor(Math.random()*cols.length)]}));
