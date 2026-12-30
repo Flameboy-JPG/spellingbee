@@ -2,7 +2,12 @@
 const $ = id => document.getElementById(id);
 const L = window.BeeLogic;
 const GRADES = [["grade6","6th","Grade"],["grade7","7th","Grade"],["grade8a","8th","Grade A"],["grade8b","8th","Grade B"]];
-const AUDIO_FILE = { grade6:"audio-grade6.js", grade7:"audio-grade7.js", grade8a:"audio-grade8a.js", grade8b:"audio-grade8b.js" };
+const V = "?v=20261229c";
+const AUDIO_FILE = { grade6:"audio-grade6.js"+V, grade7:"audio-grade7.js"+V, grade8a:"audio-grade8a.js"+V, grade8b:"audio-grade8b.js"+V };
+// store can throw (blocked cookies / some webviews) — that used to
+// kill every button. Fall back to in-memory storage so the app still runs.
+const store = (() => { try { const t="__bee_test__"; store.setItem(t,"1"); store.removeItem(t); return store; }
+  catch(e){ const m={}; return { getItem:k=>k in m?m[k]:null, setItem:(k,v)=>{m[k]=String(v)}, removeItem:k=>{delete m[k]} }; } })();
 const label = g => { const x = GRADES.find(v => v[0] === g); return x ? x[1] + " " + x[2] : g; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const shuffle = a => { a=[...a]; for (let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
@@ -38,8 +43,8 @@ $("tabCreate").onclick = () => setAuthMode("create");
 $("tabLogin").onclick = () => setAuthMode("login");
 function doAuth() {
   const res = authMode === "create"
-    ? L.createAccount(localStorage, $("username").value, $("password").value)
-    : L.login(localStorage, $("username").value, $("password").value);
+    ? L.createAccount(store, $("username").value, $("password").value)
+    : L.login(store, $("username").value, $("password").value);
   if (res.error) {
     $("authErr").textContent = res.error;
     const card = $("auth"); card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
@@ -50,13 +55,13 @@ function doAuth() {
 $("authBtn").onclick = doAuth;
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") doAuth(); });
 $("username").addEventListener("keydown", e => { if (e.key === "Enter") $("password").focus(); });
-$("logout").onclick = () => { L.logout(localStorage); me = null; show("auth"); $("username").focus(); };
+$("logout").onclick = () => { L.logout(store); me = null; show("auth"); $("username").focus(); };
 
 function show(id) {
   ["auth","home","dict","quiz","done"].forEach(s => $(s).classList.toggle("hide", s !== id));
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
-function refreshMe() { const cur = L.currentAccount(localStorage); if (cur) me = cur; }
+function refreshMe() { const cur = L.currentAccount(store); if (cur) me = cur; }
 
 /* ---------- Home / leaderboard / dictionary ---------- */
 GRADES.forEach(([k, big, small]) => {
@@ -67,7 +72,7 @@ GRADES.forEach(([k, big, small]) => {
   $("grades").appendChild(b);
 });
 function boardHTML() {
-  const rows = L.leaderboard(localStorage);
+  const rows = L.leaderboard(store);
   if (!rows.length) return "";
   if (rows.length < 2) return '<p class="note">🏆 Leaderboard unlocks when at least 2 accounts have played on this browser.</p>';
   const medals = ["🥇","🥈","🥉"];
@@ -136,7 +141,7 @@ function renderTiles() {
   const v = $("answer").value;
   $("tiles").innerHTML = v
     ? [...v].map(ch => ch === " " ? '<span class="tile space">␣</span>' : `<span class="tile">${esc(ch)}</span>`).join("")
-    : '<span class="tile empty">?</span><span class="tile empty">?</span><span class="tile empty">?</span><span class="tile empty">?</span><span class="tile empty">?</span>';
+    : '<span class="typehint">✏️ start typing your spelling…</span>';
 }
 function showWord() {
   locked = false;
@@ -146,6 +151,7 @@ function showWord() {
   $("streak").textContent = streak;
   $("liveScore").textContent = liveCorrect;
   $("pos").textContent = w.pos; $("def").textContent = w.def;
+  $("capHint").classList.toggle("hide", !L.hasCapital(w.word));
   $("feedback").innerHTML = ""; $("feedback").className = "feedback";
   const ans = $("answer");
   ans.value = ""; ans.disabled = false; ans.className = "";
@@ -183,7 +189,7 @@ function submitSpelling() {
   const secs = (performance.now() - wordStart) / 1000;
   const ok = L.isCorrect(guess, w);
   results.push({ word: w.word, pos: w.pos, def: w.def, guess, ok, secs });
-  if (practiceMode && ok) L.removeMissed(localStorage, me.key, w.word);
+  if (practiceMode && ok) L.removeMissed(store, me.key, w.word);
   streak = ok ? streak + 1 : 0;
   if (ok) liveCorrect++;
   $("streak").textContent = streak;
@@ -199,7 +205,9 @@ function submitSpelling() {
     card.classList.remove("bounce"); void card.offsetWidth; card.classList.add("bounce");
     advanceTimer = setTimeout(next, 1050);
   } else {
-    fb.innerHTML = `<span class="pill">❌ Not quite — the correct spelling is <b>${esc(w.word)}</b></span>`;
+    fb.innerHTML = L.caseOnlyWrong(guess, w)
+      ? `<span class="pill">⚠️ So close — capitalization! It’s <b>${esc(w.word)}</b> with a capital letter.</span>`
+      : `<span class="pill">❌ Not quite — the correct spelling is <b>${esc(w.word)}</b></span>`;
     fb.className = "feedback bad";
     card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake");
     advanceTimer = setTimeout(next, 3200);
@@ -215,7 +223,7 @@ function finish() {
   const totalSecs = results.reduce((a, r) => a + r.secs, 0), avg = total ? totalSecs / total : 0;
   let scoreLine = "";
   if (!practiceMode) {
-    const acct = L.recordRun(localStorage, me.key, grade, results);
+    const acct = L.recordRun(store, me.key, grade, results);
     refreshMe();
     scoreLine = `<p class="scorebig">⭐ +${correct} added to your score — total <b>${acct.totalScore}</b></p>`;
   } else {
@@ -259,7 +267,9 @@ function confetti() {
 
 /* ---------- Boot: account required ---------- */
 (function boot() {
-  const cur = L.currentAccount(localStorage);
+  if (!L || typeof WORDS === "undefined") { document.body.insertAdjacentHTML("beforeend",
+    '<p style="text-align:center;font-weight:900;padding:20px">⚠️ The app files didn’t load. Please refresh the page.</p>'); return; }
+  const cur = L.currentAccount(store);
   if (cur) { me = cur; showHome(); }
   else { show("auth"); $("username").focus(); }
 })();

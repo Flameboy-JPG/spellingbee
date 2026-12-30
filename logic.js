@@ -87,9 +87,24 @@
   function normalizeAnswer(s) {
     return String(s || "").toLowerCase().trim().replace(/\s+/g, " ");
   }
-  function isCorrect(guess, wordObj) {
-    var g = normalizeAnswer(guess);
+  function hasCapital(word) { return /[A-Z]/.test(String(word || "")); }
+  // Capitalization is REQUIRED for words that are capitalized in the list
+  // (Senegal, Polaroid, Sierra Leone...): exact case must match.
+  // All-lowercase words accept any case.
+  function matchesExact(guess, target) {
+    var g = String(guess || "").trim().replace(/\s+/g, " ");
     if (!g) return false;
+    if (hasCapital(target)) return g === target;
+    return g.toLowerCase() === String(target).toLowerCase();
+  }
+  function isCorrect(guess, wordObj) {
+    if (matchesExact(guess, wordObj.word)) return true;
+    return (wordObj.alt || []).some(function (a) { return matchesExact(guess, a); });
+  }
+  // True when the letters are right but capitalization is wrong.
+  function caseOnlyWrong(guess, wordObj) {
+    if (isCorrect(guess, wordObj)) return false;
+    var g = normalizeAnswer(guess);
     if (g === normalizeAnswer(wordObj.word)) return true;
     return (wordObj.alt || []).some(function (a) { return g === normalizeAnswer(a); });
   }
@@ -207,6 +222,7 @@
 
   var api = {
     parseSpoken: parseSpoken, normalizeAnswer: normalizeAnswer, isCorrect: isCorrect,
+    hasCapital: hasCapital, caseOnlyWrong: caseOnlyWrong,
     loadAccounts: loadAccounts, saveAccounts: saveAccounts, hashPassword: hashPassword,
     createAccount: createAccount, login: login, currentAccount: currentAccount,
     logout: logout, recordRun: recordRun, removeMissed: removeMissed,

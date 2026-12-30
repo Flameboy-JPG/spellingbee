@@ -82,11 +82,12 @@ input:focus{border-color:var(--gold);box-shadow:0 0 0 5px #fbbf2426,0 10px 28px 
 @keyframes pulse{0%{box-shadow:0 18px 40px #000a,0 0 0 0 #fbbf2477}70%{box-shadow:0 18px 40px #000a,0 0 0 26px transparent}100%{box-shadow:0 18px 40px #000a,0 0 0 0 transparent}}
 .speaker .hint{font-weight:800;color:var(--muted)}.speaker .hint b{color:var(--cream)}
 .tiles{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;min-height:58px;margin:18px 0 12px;align-items:center}
-.tile{min-width:46px;height:56px;padding:0 9px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#3a2410,#1c1107);border:2px solid var(--gold);border-radius:13px;font-size:28px;font-weight:900;text-transform:uppercase;color:#fde68a;box-shadow:0 8px 18px #0008,inset 0 1px 0 #fff3;animation:tilein .2s cubic-bezier(.2,1.6,.4,1)}
+.tile{min-width:46px;height:56px;padding:0 9px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#3a2410,#1c1107);border:2px solid var(--gold);border-radius:13px;font-size:28px;font-weight:900;color:#fde68a;box-shadow:0 8px 18px #0008,inset 0 1px 0 #fff3;animation:tilein .2s cubic-bezier(.2,1.6,.4,1)}
 @keyframes tilein{from{opacity:0;transform:translateY(10px) scale(.75) rotate(-4deg)}to{opacity:1}}
-.tile.empty{border-style:dashed;border-color:#ffffff30;color:#ffffff44;background:#0005;box-shadow:none;animation:none}
+.typehint{color:var(--muted);font-weight:800;font-size:17px;letter-spacing:.03em}
+.caphint{display:inline-block;margin-top:14px;background:#7c2d12;border:2px solid var(--orange);color:#fed7aa;font-weight:900;padding:8px 18px;border-radius:99px;animation:pop .3s}
 .tile.space{min-width:30px}
-#answer{text-align:center;font-size:clamp(26px,5vw,38px);font-weight:900;letter-spacing:.14em;text-transform:lowercase;padding:19px 16px;border-radius:20px;border:3px solid #ffffff2e;background:#0a0503;caret-color:var(--gold)}
+#answer{text-align:center;font-size:clamp(26px,5vw,38px);font-weight:900;letter-spacing:.08em;padding:19px 16px;border-radius:20px;border:3px solid #ffffff2e;background:#0a0503;caret-color:var(--gold)}
 #answer:focus{border-color:var(--gold)}
 #answer.right{border-color:var(--good);box-shadow:0 0 0 5px #4ade8033}
 #answer.wrong{border-color:var(--bad);box-shadow:0 0 0 5px #f8717133}
@@ -136,6 +137,16 @@ kbd{background:#000;border:1px solid #ffffff38;border-bottom-width:3px;border-ra
  .rowbtns{flex-direction:column}.pod .medal{font-size:32px}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* polish pass */
+.card{backdrop-filter:blur(6px)}
+.btn{letter-spacing:.01em}
+#answer{background:linear-gradient(180deg,#140a04,#0a0503)}
+#answer::placeholder{letter-spacing:.02em;font-size:22px;font-weight:700}
+.hud .chip{box-shadow:0 6px 16px #0007}
+.grade.sel::after{content:"✓";position:absolute;top:8px;right:12px;font-weight:900}
+.def{text-wrap:balance}
+.spk:focus-visible,.btn:focus-visible,.tab:focus-visible,.grade:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
 </style></head><body>
 <div class="bee" aria-hidden="true">🐝</div><canvas id="confetti"></canvas>
 <div class="wrap">
@@ -196,7 +207,7 @@ kbd{background:#000;border:1px solid #ffffff38;border-bottom-width:3px;border-ra
     <span class="chip" id="prog"></span>
   </div>
   <div class="bar"><div class="fill" id="fill"></div></div>
-  <div class="clue"><span class="pos" id="pos"></span><p class="def" id="def"></p></div>
+  <div class="clue"><span class="pos" id="pos"></span><p class="def" id="def"></p><span class="caphint hide" id="capHint">⚠️ Capital letter needed for this word!</span></div>
   <div class="speaker">
     <button class="spk" id="spk" title="Hear the word" aria-label="Hear the word">🔊</button>
     <div class="hint"><b>Press to hear the word</b> — as many times as you want</div>
@@ -207,7 +218,7 @@ kbd{background:#000;border:1px solid #ffffff38;border-bottom-width:3px;border-ra
     <button class="btn ghost" id="quitBtn">✕ Quit run</button>
     <button class="btn grow" id="submitBtn">Submit spelling ✓</button>
   </div>
-  <p class="note">Press <kbd>Enter</kbd> to submit · the word is never shown before you answer</p>
+  <p class="note">Press <kbd>Enter</kbd> to submit · capitalization counts for names · the word is never shown before you answer</p>
   <div class="feedback" id="feedback"></div>
 </section>
 
@@ -219,7 +230,7 @@ const s=3+Math.random()*6;e.style.width=e.style.height=s+"px";
 e.style.left=Math.random()*100+"vw";e.style.animationDuration=7+Math.random()*9+"s";
 e.style.animationDelay=-Math.random()*12+"s";document.body.appendChild(e);}
 </script>
-<script src="logic.js" defer></script>
-<script src="words.js" defer></script>
-<script src="app.js" defer></script>
+<script src="logic.js?v=20261229c" defer></script>
+<script src="words.js?v=20261229c" defer></script>
+<script src="app.js?v=20261229c" defer></script>
 </body></html>
