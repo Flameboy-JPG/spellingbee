@@ -7,6 +7,8 @@ const SETS = L.buildSets(WORDS);
 const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
 const GRADE_OPTS = ORD.map((o, i) =>
   ["grade" + (i + 1), o, i === 7 ? "Grade · 100 words · by quarter" : "Grade · 50 words"]);
+const LIST_GRADE_OPTS = ORD.map((o, i) =>
+  ["grade" + (i + 1), o, i === 7 ? "Grade · 100 words" : "Grade · 50 words"]);
 const QUARTER_OPTS = ORD.slice(0, 4).map((o, i) =>
   ["grade8q" + (i + 1), o + " Quarter", "25 words"]);
 const BEE_OPTS = [
@@ -18,7 +20,7 @@ const LABELS = { grade8a: "8th Grade", grade8b: "8th Grade",
   one: "One Bee", two: "Two Bee", three: "Three Bee" };
 ORD.forEach((o, i) => { LABELS["grade" + (i + 1)] = o + " Grade"; });
 QUARTER_OPTS.forEach(([k, big]) => { LABELS[k] = "8th Grade · " + big; });
-const V = "?v=20261230e";
+const V = "?v=20261230f";
 const AUDIO_FILE = {};
 ["grade1", "grade2", "grade3", "grade4", "grade5", "grade6", "grade7", "grade8a", "grade8b"]
   .forEach(g => { AUDIO_FILE[g] = "audio-" + g + ".js" + V; });
@@ -190,26 +192,14 @@ $("openDict").onclick = () => {
 $("dictBack").onclick = showHome;
 
 /* ---------- Word List: Bees or Grades, no account ---------- */
-let listKind = "bee", listPick = "one", listQuarter = "grade8q1", listReturn = "landing", playingBtn = null;
-const listKey = () =>
-  listKind === "grade" && listPick === "grade8" ? listQuarter : listPick;
+let listKind = "bee", listPick = "one", listReturn = "landing", playingBtn = null;
+const listKey = () => listPick;
 function listWords() {
   if (listKind === "bee") return SETS.bees[listPick];
-  return listPick === "grade8" ? SETS.quarters[listQuarter] : SETS.grades[listPick];
-}
-function renderListQuarterTiles() {
-  const box = $("listQuarterTiles");
-  box.innerHTML = "";
-  QUARTER_OPTS.forEach(([k, big, small]) => {
-    const b = document.createElement("button");
-    b.className = "tile" + (k === listQuarter ? " sel" : "");
-    b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
-    b.onclick = () => { listQuarter = k; renderListQuarterTiles(); };
-    box.appendChild(b);
-  });
+  return SETS.grades[listPick]; // 8th grade list = full 100, no quarters
 }
 function renderListTiles() {
-  const opts = listKind === "bee" ? BEE_OPTS : GRADE_OPTS;
+  const opts = listKind === "bee" ? BEE_OPTS : LIST_GRADE_OPTS;
   if (!opts.some(o => o[0] === listPick)) listPick = opts[0][0];
   $("listModeBee").classList.toggle("sel", listKind === "bee");
   $("listModeGrade").classList.toggle("sel", listKind === "grade");
@@ -231,18 +221,11 @@ $("listModeGrade").onclick = () => { listKind = "grade"; renderListTiles(); };
    Nothing (options or words) is shown before its Go. */
 function listStep(n) {
   [1, 2, 3].forEach(i => $("listStep" + i).classList.toggle("hide", i !== n));
-  $("listStepQuarter").classList.toggle("hide", n !== "quarter");
   if (n !== 3) { $("listWords").innerHTML = ""; $("listStatus").textContent = ""; }
 }
 $("listGo1").onclick = () => { renderListTiles(); listStep(2); };
 $("listBack1").onclick = () => listStep(1);
-$("listGo2").onclick = () => {
-  if (listKind === "grade" && listPick === "grade8") {
-    renderListQuarterTiles(); listStep("quarter");
-  } else { listStep(3); renderWordList(); }
-};
-$("listQuarterBack").onclick = () => listStep(2);
-$("listQuarterGo").onclick = () => { listStep(3); renderWordList(); };
+$("listGo2").onclick = () => { listStep(3); renderWordList(); };
 $("listRestart").onclick = () => { audio.pause(); stopPlayingBtn(); listStep(1); };
 
 async function renderWordList() {
@@ -256,22 +239,16 @@ async function renderWordList() {
     `<div class="worddetail" id="detail-${i}"><span class="pos">${esc(w.pos)}</span>` +
     `<div style="margin-top:10px">${esc(w.def)}</div>` +
     `<div class="sentence">${esc(L.sentenceFor(w)).replace("____", '<span class="blank">____</span>')}</div></div></li>`).join("");
-  // Move-on button: next grade, or next 8th-grade quarter (none after 4th)
+  // Move-on button: next grade (7th -> full 8th list; none after 8th)
   const move = $("moveOn");
-  const qn = /^grade8q([1-3])$/.exec(key);
   const gn = /^grade([1-7])$/.exec(key);
-  if (listKind === "grade" && qn) {
-    move.textContent = `Move on to ${ORD[+qn[1]]} quarter →`;
-    move.classList.remove("hide");
-    move.onclick = () => { listQuarter = "grade8q" + (+qn[1] + 1); renderWordList(); };
-  } else if (listKind === "grade" && gn) {
+  if (listKind === "grade" && gn) {
     const nextGrade = ["grade" + (+gn[1] + 1), ORD[+gn[1]]];
     move.textContent = `Move on to ${nextGrade[1]} grade →`;
     move.classList.remove("hide");
     move.onclick = () => {
       listPick = nextGrade[0]; renderListTiles();
-      if (listPick === "grade8") { renderListQuarterTiles(); listStep("quarter"); }
-      else renderWordList();
+      renderWordList();
     };
   } else move.classList.add("hide");
   await loadAudioFor(key); // lazy-load only this set's recordings

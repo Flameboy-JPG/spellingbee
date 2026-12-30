@@ -24,7 +24,6 @@ All 450 words: grades 1–7 (50 each) + 8th grade (100).
 - Bold arrow on the left expands the
   definition, part of speech, and an example sentence with a blank;
   ▶ on the right plays the pronunciation
-- 8th grade list asks for a quarter first (25 words each)
-- Grade lists end with a "Move on to __ grade" button; 8th quarters move to
-  the next quarter (none after 4th quarter)
+- 8th grade list shows all 100 words (quarters are practice-only)
+- Grade lists end with a "Move on to __ grade" button (none after 8th)
 - Version: Flamev1.0
