@@ -2,11 +2,11 @@
 const $ = id => document.getElementById(id);
 const L = window.BeeLogic;
 const GRADES = [["grade6","6th","Grade"],["grade7","7th","Grade"],["grade8a","8th","Grade A"],["grade8b","8th","Grade B"]];
-const V = "?v=20261229c";
+const V = "?v=20261229d";
 const AUDIO_FILE = { grade6:"audio-grade6.js"+V, grade7:"audio-grade7.js"+V, grade8a:"audio-grade8a.js"+V, grade8b:"audio-grade8b.js"+V };
 // store can throw (blocked cookies / some webviews) — that used to
 // kill every button. Fall back to in-memory storage so the app still runs.
-const store = (() => { try { const t="__bee_test__"; store.setItem(t,"1"); store.removeItem(t); return store; }
+const store = (() => { try { const t="__bee_test__"; localStorage.setItem(t,"1"); localStorage.removeItem(t); return localStorage; }
   catch(e){ const m={}; return { getItem:k=>k in m?m[k]:null, setItem:(k,v)=>{m[k]=String(v)}, removeItem:k=>{delete m[k]} }; } })();
 const label = g => { const x = GRADES.find(v => v[0] === g); return x ? x[1] + " " + x[2] : g; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
