@@ -111,23 +111,31 @@
   }
 
 
-  // ---- Sets: grades (6th 50 / 7th 50 / 8th 100) and bees ----
-  // Two Bee = 6th grade list (50). Three Bee = 7th + 8th lists (150).
+  // ---- Sets: grades 1-8 (50 each, 8th 100) and bees (150 each) ----
+  // One Bee = grades 1+2+3, Two Bee = 4+5+6, Three Bee = 7+8.
   function tag(words, src) {
     return (words || []).map(function (w) {
       var c = {}; for (var k in w) c[k] = w[k]; c.srcGrade = src; return c;
     });
   }
   function buildSets(WORDS) {
-    var g6 = tag(WORDS.grade6, "grade6"), g7 = tag(WORDS.grade7, "grade7");
-    var g8a = tag(WORDS.grade8a, "grade8a"), g8b = tag(WORDS.grade8b, "grade8b");
-    var g8 = g8a.concat(g8b);
+    var g = {};
+    for (var i = 1; i <= 7; i++) g["grade" + i] = tag(WORDS["grade" + i], "grade" + i);
+    g.grade8 = tag(WORDS.grade8a, "grade8a").concat(tag(WORDS.grade8b, "grade8b"));
     return {
-      grades: { grade6: g6, grade7: g7, grade8: g8 },
-      bees: { two: g6.slice(), three: g7.concat(g8) },
+      grades: g,
+      bees: {
+        one: g.grade1.concat(g.grade2, g.grade3),
+        two: g.grade4.concat(g.grade5, g.grade6),
+        three: g.grade7.concat(g.grade8)
+      },
       audioFor: {
-        grade6: ["grade6"], grade7: ["grade7"], grade8: ["grade8a", "grade8b"],
-        two: ["grade6"], three: ["grade7", "grade8a", "grade8b"]
+        grade1: ["grade1"], grade2: ["grade2"], grade3: ["grade3"],
+        grade4: ["grade4"], grade5: ["grade5"], grade6: ["grade6"],
+        grade7: ["grade7"], grade8: ["grade8a", "grade8b"],
+        one: ["grade1", "grade2", "grade3"],
+        two: ["grade4", "grade5", "grade6"],
+        three: ["grade7", "grade8a", "grade8b"]
       }
     };
   }
@@ -166,6 +174,10 @@
       "She answered ____ and smiled at the judges.",
       "The satellite moved ____ across the night sky.",
       "He spelled the word ____, letter by letter."
+    ],
+    preposition: [
+      "She used the word ____ in her sentence about the rocket launch.",
+      "The teacher wrote ____ on the board as today's mystery word."
     ],
     interjection: [
       "\"____!\" she shouted when the rocket lifted off.",

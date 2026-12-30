@@ -2,21 +2,23 @@
 const $ = id => document.getElementById(id);
 const L = window.BeeLogic;
 const SETS = L.buildSets(WORDS);
-/* Grade lists: 6th 50 (Two Bee), 7th 50 + 8th 100 (Three Bee = 150). */
-const GRADE_OPTS = [
-  ["grade6", "6th", "Grade · 50 words"],
-  ["grade7", "7th", "Grade · 50 words"],
-  ["grade8", "8th", "Grade · 100 words"]
-];
+/* Grades 1-8 (50 each, 8th 100). One Bee=1+2+3, Two Bee=4+5+6,
+   Three Bee=7+8 — 150 words each, 450 total. */
+const ORD = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th"];
+const GRADE_OPTS = ORD.map((o, i) =>
+  ["grade" + (i + 1), o, "Grade · " + (i === 7 ? 100 : 50) + " words"]);
 const BEE_OPTS = [
-  ["two", "🐝 Two Bee", "6th grade · 50 words"],
+  ["one", "🐝 One Bee", "1st + 2nd + 3rd · 150 words"],
+  ["two", "🐝 Two Bee", "4th + 5th + 6th · 150 words"],
   ["three", "🏆 Three Bee", "7th + 8th · 150 words"]
 ];
-const LABELS = { grade6: "6th Grade", grade7: "7th Grade", grade8: "8th Grade",
-  grade8a: "8th Grade", grade8b: "8th Grade", two: "Two Bee", three: "Three Bee" };
-const V = "?v=20261230a";
-const AUDIO_FILE = { grade6: "audio-grade6.js" + V, grade7: "audio-grade7.js" + V,
-  grade8a: "audio-grade8a.js" + V, grade8b: "audio-grade8b.js" + V };
+const LABELS = { grade8a: "8th Grade", grade8b: "8th Grade",
+  one: "One Bee", two: "Two Bee", three: "Three Bee" };
+ORD.forEach((o, i) => { LABELS["grade" + (i + 1)] = o + " Grade"; });
+const V = "?v=20261230b";
+const AUDIO_FILE = {};
+["grade1", "grade2", "grade3", "grade4", "grade5", "grade6", "grade7", "grade8a", "grade8b"]
+  .forEach(g => { AUDIO_FILE[g] = "audio-" + g + ".js" + V; });
 // store can throw (blocked cookies / some webviews) — fall back to memory.
 const store = (() => { try { const t = "__bee_test__"; localStorage.setItem(t, "1"); localStorage.removeItem(t); return localStorage; }
   catch (e) { const m = {}; return { getItem: k => k in m ? m[k] : null, setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; } })();
@@ -26,7 +28,7 @@ const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { cons
 
 let me = null;                       // {account,key}
 let practiceModeKind = "bee";        // "bee" | "grade"
-let pick = "two";                    // two|three|grade6|grade7|grade8
+let pick = "one";                    // one|two|three|grade1..grade8
 let run = null;                      // {kind,key,label,showClue}
 let queue = [], idx = 0, results = [], wordStart = 0, locked = false, practiceMode = false;
 let advanceTimer = null;
@@ -110,7 +112,7 @@ function renderPickTiles() {
   $("modeGrade").classList.toggle("sel", practiceModeKind === "grade");
   $("pickLabel").textContent = practiceModeKind === "bee" ? "Choose your bee" : "Choose your grade";
   const box = $("pickTiles");
-  box.className = "tiles" + (opts.length === 3 ? " three" : "");
+  box.className = "tiles" + (opts.length === 3 ? " three" : opts.length > 3 ? " four" : "");
   box.innerHTML = "";
   opts.forEach(([k, big, small]) => {
     const b = document.createElement("button");
@@ -167,7 +169,7 @@ $("openDict").onclick = () => {
 $("dictBack").onclick = showHome;
 
 /* ---------- Word List: Bees or Grades, no account ---------- */
-let listKind = "bee", listPick = "two", listReturn = "landing", playingBtn = null;
+let listKind = "bee", listPick = "one", listReturn = "landing", playingBtn = null;
 function listWords() {
   return listKind === "bee" ? SETS.bees[listPick] : SETS.grades[listPick];
 }
@@ -176,20 +178,30 @@ function renderListTiles() {
   if (!opts.some(o => o[0] === listPick)) listPick = opts[0][0];
   $("listModeBee").classList.toggle("sel", listKind === "bee");
   $("listModeGrade").classList.toggle("sel", listKind === "grade");
-  $("listPickLabel").textContent = listKind === "bee" ? "Choose a bee" : "Choose a grade";
+  $("listPickLabel").textContent = listKind === "bee" ? "Step 2 · Choose a bee" : "Step 2 · Choose a grade";
   const box = $("listPickTiles");
-  box.className = "tiles" + (opts.length === 3 ? " three" : "");
+  box.className = "tiles" + (opts.length === 3 ? " three" : opts.length > 3 ? " four" : "");
   box.innerHTML = "";
   opts.forEach(([k, big, small]) => {
     const b = document.createElement("button");
     b.className = "tile" + (k === listPick ? " sel" : "");
     b.innerHTML = `<span class="big">${big}</span><span class="small">${small}</span>`;
-    b.onclick = () => { listPick = k; renderListTiles(); renderWordList(); };
+    b.onclick = () => { listPick = k; renderListTiles(); };
     box.appendChild(b);
   });
 }
-$("listModeBee").onclick = () => { listKind = "bee"; renderListTiles(); renderWordList(); };
-$("listModeGrade").onclick = () => { listKind = "grade"; renderListTiles(); renderWordList(); };
+$("listModeBee").onclick = () => { listKind = "bee"; renderListTiles(); };
+$("listModeGrade").onclick = () => { listKind = "grade"; renderListTiles(); };
+/* Two-step Go flow: step 1 Bees/Grades -> Go -> step 2 pick -> Go -> words.
+   Nothing (options or words) is shown before its Go. */
+function listStep(n) {
+  [1, 2, 3].forEach(i => $("listStep" + i).classList.toggle("hide", i !== n));
+  if (n < 3) { $("listWords").innerHTML = ""; $("listStatus").textContent = ""; }
+}
+$("listGo1").onclick = () => { renderListTiles(); listStep(2); };
+$("listBack1").onclick = () => listStep(1);
+$("listGo2").onclick = () => { listStep(3); renderWordList(); };
+$("listRestart").onclick = () => { audio.pause(); stopPlayingBtn(); listStep(1); };
 
 async function renderWordList() {
   const key = listPick, words = listWords() || [];
@@ -198,12 +210,13 @@ async function renderWordList() {
     `<li class="wordrow"><div class="rowline">` +
     `<button class="playbtn" data-i="${i}" title="Hear this word" aria-label="Hear ${esc(w.word)}">▶</button>` +
     `<span class="num">${i + 1}</span><span class="w">${esc(w.word)}</span>` +
-    `<button class="expandbtn" data-i="${i}" aria-expanded="false" title="Show meaning" aria-label="Show meaning of ${esc(w.word)}">⌄</button></div>` +
+    `<button class="expandbtn" data-i="${i}" aria-expanded="false" title="Show meaning" aria-label="Show meaning of ${esc(w.word)}">Meaning<span class="chev">⌄</span></button></div>` +
     `<div class="worddetail" id="detail-${i}"><span class="pos">${esc(w.pos)}</span>` +
     `<div style="margin-top:10px">${esc(w.def)}</div>` +
     `<div class="sentence">${esc(L.sentenceFor(w)).replace("____", '<span class="blank">____</span>')}</div></div></li>`).join("");
   // Move-on button at the end of a grade list
-  const nextGrade = { grade6: ["grade7", "7th"], grade7: ["grade8", "8th"] }[key];
+  const gn = /^grade([1-7])$/.exec(key);
+  const nextGrade = gn ? ["grade" + (+gn[1] + 1), ORD[+gn[1]]] : null;
   const move = $("moveOn");
   if (listKind === "grade" && nextGrade) {
     move.textContent = `Move on to ${nextGrade[1]} grade →`;
@@ -219,6 +232,7 @@ $("listWords").addEventListener("click", async e => {
   if (exp) {
     const d = $("detail-" + exp.dataset.i), open = d.classList.toggle("open");
     exp.setAttribute("aria-expanded", String(open));
+    exp.closest(".wordrow").classList.toggle("open", open);
     return;
   }
   if (!play) return;
@@ -229,7 +243,7 @@ $("listWords").addEventListener("click", async e => {
   playWord(w, stopPlayingBtn);
 });
 function openWordList(from) {
-  listReturn = from; renderListTiles(); show("wordlist"); renderWordList();
+  listReturn = from; renderListTiles(); listStep(1); show("wordlist");
 }
 $("openWordListHome").onclick = () => openWordList("home");
 $("wordListBack").onclick = () => { audio.pause(); stopPlayingBtn();
